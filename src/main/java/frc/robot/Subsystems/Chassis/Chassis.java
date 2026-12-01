@@ -42,7 +42,7 @@ public class Chassis extends SwerveChassis {
 				.drivetrain(DCMotor.getKrakenX60Foc(1), kDriveGearRatio, kTurnGearRatio, kWheelDiameterMeters)
 				.massKg(68.03886)
 				.centerOfMass(new Translation3d(0.0, 0.0, 0.20))
-				.currentLimitsAmps(80.0, 60.0)
+				.currentLimitsAmps(120.0, 60.0)
 				.headingController(new HeadingController(
 						LaunchConstants.HeadingKP, LaunchConstants.HeadingKD,
 						LaunchConstants.HeadingMaxVelocity, Units.degreesToRadians(1.0)))
@@ -63,10 +63,10 @@ public class Chassis extends SwerveChassis {
 		config.EncoderConfig.Offset = encoderOffset;
 		config.useFOCDrive = true;
 		config.useFOCTurn = true;
-		config.DriveMotorConfig.CurrentLimits.SupplyCurrentLowerLimit = 30.0;
+		config.DriveMotorConfig.CurrentLimits.SupplyCurrentLowerLimit = 40.0;
 		config.DriveMotorConfig.CurrentLimits.SupplyCurrentLimit = 60.0;
 		config.DriveMotorConfig.CurrentLimits.StatorCurrentLimitEnable = true;
-		config.DriveMotorConfig.CurrentLimits.StatorCurrentLimit = 80.0;
+		config.DriveMotorConfig.CurrentLimits.StatorCurrentLimit = 120.0;
 		config.TurnMotorConfig.Slot0.withKP(40.0).withKS(0.15);
 		config.TurnMotorConfig.MotorOutput.Inverted = InvertedValue.CounterClockwise_Positive;
 		config.DriveMotorConfig.MotorOutput.Inverted = InvertedValue.CounterClockwise_Positive;
