@@ -8,9 +8,7 @@ import com.ctre.phoenix6.signals.InvertedValue;
 import com.overture.lib.subsystems.swerve.HeadingController;
 import com.overture.lib.subsystems.swerve.SwerveChassis;
 import com.overture.lib.subsystems.swerve.SwerveChassisConfig;
-import com.overture.lib.subsystems.swerve.SwerveChassisConfig.DynamicsMode;
 import com.overture.lib.subsystems.swerve.SwerveModuleConfig;
-import com.overture.lib.subsystems.swerve.SwerveModuleConfig.DriveControlMode;
 import frc.robot.Constants.RobotConstants;
 import frc.robot.commands.LaunchConstants;
 import org.wpilib.math.geometry.Translation3d;
@@ -36,23 +34,7 @@ public class Chassis extends SwerveChassis {
 		return Units.inchesToMeters(Math.hypot(kTrackXInches, kTrackYInches));
 	}
 
-	public static String activeVariant() {
-		String v = System.getenv("SHELBY_VARIANT");
-		return (v == null || v.isBlank()) ? "v4" : v.trim().toLowerCase();
-	}
-
 	private static SwerveChassisConfig buildConfig() {
-		String variant = activeVariant();
-		DynamicsMode dynamicsMode = switch (variant) {
-			case "v1", "v1_nocaps" -> DynamicsMode.LEGACY_KINEMATIC;
-			case "v2" -> DynamicsMode.TRACTION_ONLY;
-			default -> DynamicsMode.TRACTION_AND_ONLINE;
-		};
-		DriveControlMode driveMode = switch (variant) {
-			case "v1", "v1_nocaps", "v2", "v3", "v4_vv" -> DriveControlMode.VELOCITY_VOLTAGE;
-			default -> DriveControlMode.PREFER_TORQUE_CURRENT_FOC;
-		};
-
 		return SwerveChassisConfig.builder()
 				.canBus(RobotConstants.overCANivore)
 				.pigeonId(13)
@@ -61,8 +43,6 @@ public class Chassis extends SwerveChassis {
 				.massKg(68.03886)
 				.centerOfMass(new Translation3d(0.0, 0.0, 0.20))
 				.currentLimitsAmps(80.0, 60.0)
-				.dynamicsMode(dynamicsMode)
-				.driveControlMode(driveMode)
 				.headingController(new HeadingController(
 						LaunchConstants.HeadingKP, LaunchConstants.HeadingKD,
 						LaunchConstants.HeadingMaxVelocity, Units.degreesToRadians(1.0)))
