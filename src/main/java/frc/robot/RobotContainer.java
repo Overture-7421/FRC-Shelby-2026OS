@@ -115,9 +115,7 @@ public class RobotContainer {
 
 		indexer.setDefaultCommand(indexer.preloadShooter());
 
-		driver.getHID().button(7).onTrue(Commands.runOnce(() -> {
-			chassis.resetHeading(UtilityFunctions.isRedAlliance() ? 180.0 : 0.0);
-		}));
+		driver.view().onTrue(chassis.resetHeadingCommand());
 
 		driver.leftTrigger().whileTrue(Commands.parallel(
 				pivot.setPosition(PivotConstants.States.Open),
@@ -131,7 +129,7 @@ public class RobotContainer {
 				pivot.setPosition(PivotConstants.States.Open),
 				roller.setVoltage(RollerConstants.OffVoltage)));
 
-		driver.getHID().button(8).onTrue(hood.HoodHoming());
+		driver.menu().onTrue(hood.HoodHoming());
 
 		driver.rightTrigger().whileTrue(new LaunchCommand(shooter, hood, chassis, indexer, pivot, roller,
 				LaunchModes.HUB, () -> getShooterMulti(LaunchModes.HUB), intakeInUse));
