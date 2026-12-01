@@ -4,10 +4,10 @@
 
 package frc.robot.commands.autos;
 
-import static edu.wpi.first.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecond;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 import frc.robot.Subsystems.Chassis.Chassis;
 import frc.robot.Subsystems.Hood.Hood;
 import frc.robot.Subsystems.Indexer.Indexer;
@@ -19,7 +19,7 @@ import frc.robot.Subsystems.Shooter.Shooter;
 import frc.robot.commands.LaunchCommand;
 import frc.robot.commands.LaunchConstants;
 import frc.robot.commands.LaunchModes;
-import frc.robot.lib.BLine.FollowPath;
+import bline.commands.FollowPathV2;
 
 import java.util.function.DoubleSupplier;
 
@@ -50,8 +50,8 @@ public final class AutoCommands {
 		this.roller = roller;
 		this.hubMulti = hubMulti;
 
-		FollowPath.registerEventTrigger("intakeOn", () -> roller.setTarget(RollerConstants.IntakingVoltage));
-		FollowPath.registerEventTrigger("intakeOff", () -> roller.setTarget(RollerConstants.OffVoltage));
+		FollowPathV2.registerEventTrigger("intakeOn", () -> roller.setTarget(RollerConstants.IntakingVoltage));
+		FollowPathV2.registerEventTrigger("intakeOff", () -> roller.setTarget(RollerConstants.OffVoltage));
 	}
 
 	/**

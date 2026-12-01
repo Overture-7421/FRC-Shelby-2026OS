@@ -1,9 +1,9 @@
 package frc.robot.commands;
 
-import static edu.wpi.first.units.Units.Degrees;
-import static edu.wpi.first.units.Units.Meters;
-import static edu.wpi.first.units.Units.MetersPerSecond;
-import static edu.wpi.first.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.Degrees;
+import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.MetersPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecond;
 
 import java.util.function.DoubleSupplier;
 
@@ -14,15 +14,15 @@ import com.overture.lib.subsystems.swerve.SpeedsHelper;
 import com.overture.lib.utils.AllianceFlip;
 import com.overture.lib.utils.UtilityFunctions;
 
-import edu.wpi.first.math.controller.ProfiledPIDController;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-// import edu.wpi.first.networktables.NetworkTableInstance;
-// import edu.wpi.first.networktables.StructPublisher;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
+import org.wpilib.math.controller.ProfiledPIDController;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+// import org.wpilib.networktables.NetworkTableInstance;
+// import org.wpilib.networktables.StructPublisher;
+import com.overture.lib.utils.Logging;
+import org.wpilib.command2.Command;
 import frc.robot.Subsystems.Chassis.Chassis;
 import frc.robot.Subsystems.Hood.Hood;
 import frc.robot.Subsystems.Shooter.Shooter;
@@ -87,9 +87,9 @@ public class VisionAlignCmd extends Command {
 		headingSpeedsHelper = new HeadingSpeedsHelper(headingController, chassis);
 		alignSpeedsHelper = new SpeedsHelper() {
 			@Override
-			public void alterSpeed(ChassisSpeeds inputSpeed) {
-				inputSpeed.vxMetersPerSecond *= translationScalar;
-				inputSpeed.vyMetersPerSecond *= translationScalar;
+			public void alterSpeed(ChassisVelocities inputSpeed) {
+				inputSpeed.vx *= translationScalar;
+				inputSpeed.vy *= translationScalar;
 				headingSpeedsHelper.alterSpeed(inputSpeed);
 			}
 
@@ -132,8 +132,7 @@ public class VisionAlignCmd extends Command {
 		if (launchMode == LaunchModes.PASS) {
 			targetWhileMoving.setTargetLocation(targetCoords);
 
-			ChassisSpeeds speed = ChassisSpeeds.fromRobotRelativeSpeeds(chassis.getCurrentSpeeds(),
-					chassisPose.getRotation());
+			ChassisVelocities speed = chassis.getCurrentSpeeds().toFieldRelative(chassisPose.getRotation());
 			ChassisAccels accel = ChassisAccels.fromRobotRelativeAccels(chassis.getCurrentAccels(),
 					chassisPose.getRotation());
 			movingGoalLocation = targetWhileMoving.getMovingTarget(chassisPose, speed, accel);
@@ -141,11 +140,12 @@ public class VisionAlignCmd extends Command {
 
 		// The shooter is at the back of the robot
 		Rotation2d targetAngle = movingGoalLocation.minus(chassisPose.getTranslation()).getAngle()
+				.orElse(Rotation2d.ZERO)
 				.plus(LaunchConstants.ShooterSide);
 		headingSpeedsHelper.setTargetAngle(targetAngle);
 
 		double distanceToTarget = chassisPose.getTranslation().getDistance(movingGoalLocation);
-		// SmartDashboard.putNumber("LaunchCommand/DistanceTarget", distanceToTarget);
+		// Dashboard.putNumber("LaunchCommand/DistanceTarget", distanceToTarget);
 
 		double hoodAngle;
 		double shooterSpeed;
@@ -163,13 +163,13 @@ public class VisionAlignCmd extends Command {
 		double multi = multiSupplier.getAsDouble();
 		hood.setMotor(Degrees.of(hoodAngle));
 		shooter.setMotor(RotationsPerSecond.of(shooterSpeed * multi));
-		SmartDashboard.putString("LaunchCommand/LaunchMode", launchMode.toString());
-		// SmartDashboard.putNumber("LaunchCommand/ShooterMulti", multi);
+		Logging.logString("/LaunchCommand/LaunchMode", launchMode.toString(), Logging.Destination.LOG_ONLY);
+		// Dashboard.putNumber("LaunchCommand/ShooterMulti", multi);
 
 		chassisError = Math.abs(targetAngle.minus(chassisPose.getRotation()).getDegrees());
 
-		ChassisSpeeds currentSpeeds = chassis.getCurrentSpeeds();
-		double chassisSpeed = Math.hypot(currentSpeeds.vxMetersPerSecond, currentSpeeds.vyMetersPerSecond);
+		ChassisVelocities currentSpeeds = chassis.getCurrentSpeeds();
+		double chassisSpeed = Math.hypot(currentSpeeds.vx, currentSpeeds.vy);
 
 		// Once the wheel was at speed, a dip from fuel going through does not stop the
 		// feed unless it falls out of the wider band
@@ -190,9 +190,9 @@ public class VisionAlignCmd extends Command {
 
 		readyToLaunch = check;
 
-		// SmartDashboard.putNumber("LaunchCommand/ChassisError", chassisError);
-		// SmartDashboard.putBoolean("LaunchCommand/ShotConditions", shotConditions);
-		SmartDashboard.putBoolean("LaunchCommand/ReadyToLaunch", readyToLaunch);
+		// Dashboard.putNumber("LaunchCommand/ChassisError", chassisError);
+		// Dashboard.putBoolean("LaunchCommand/ShotConditions", shotConditions);
+		Logging.logBoolean("/LaunchCommand/ReadyToLaunch", readyToLaunch, Logging.Destination.BOTH);
 		// targetPublisher.set(movingGoalLocation);
 	}
 
@@ -208,7 +208,7 @@ public class VisionAlignCmd extends Command {
 	@Override
 	public void end(boolean interrupted) {
 		readyToLaunch = false;
-		SmartDashboard.putBoolean("LaunchCommand/ReadyToLaunch", readyToLaunch);
+		Logging.logBoolean("/LaunchCommand/ReadyToLaunch", readyToLaunch, Logging.Destination.BOTH);
 		shooter.stop();
 
 		chassis.disableSpeedHelper();

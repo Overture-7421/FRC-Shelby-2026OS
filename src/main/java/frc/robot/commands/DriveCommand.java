@@ -7,11 +7,11 @@ package frc.robot.commands;
 import com.overture.lib.gamepads.OverXboxController;
 import com.overture.lib.math.Utils;
 import com.overture.lib.utils.UtilityFunctions;
-import edu.wpi.first.math.MathSharedStore;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
+import org.wpilib.math.util.MathSharedStore;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.util.Units;
+import com.overture.lib.utils.Logging;
+import org.wpilib.command2.Command;
 import frc.robot.Subsystems.Chassis.Chassis;
 
 public class DriveCommand extends Command {
@@ -64,10 +64,10 @@ public class DriveCommand extends Command {
 
 		// Start the limit from how the robot is actually moving, so taking over from an
 		// auto or another command does not jump or brake to a stop
-		ChassisSpeeds current = ChassisSpeeds.fromRobotRelativeSpeeds(
-				chassis.getCurrentSpeeds(), chassis.getEstimatedPose().getRotation());
-		limitedVx = current.vxMetersPerSecond;
-		limitedVy = current.vyMetersPerSecond;
+		ChassisVelocities current = chassis.getCurrentSpeeds()
+				.toFieldRelative(chassis.getEstimatedPose().getRotation());
+		limitedVx = current.vx;
+		limitedVy = current.vy;
 		lastTimestamp = MathSharedStore.getTimestamp();
 	}
 
@@ -80,8 +80,8 @@ public class DriveCommand extends Command {
 		// each axis on its own made the deadband a square that cut small diagonal
 		// moves,
 		// and bent the direction, since the curve changes the ratio between the axes.
-		double stickX = allianceMulti * -gamepad.getHID().getRawAxis(1);
-		double stickY = allianceMulti * -gamepad.getHID().getRawAxis(0);
+		double stickX = allianceMulti * -gamepad.getLeftY();
+		double stickY = allianceMulti * -gamepad.getLeftX();
 		double stickMagnitude = Math.min(1.0, Math.hypot(stickX, stickY));
 		double shapedMagnitude = Utils.applyAxisFilter(stickMagnitude, kTranslationDeadband, kTranslationExpo);
 		double stickScale = stickMagnitude > 0.0
@@ -106,14 +106,11 @@ public class DriveCommand extends Command {
 		double rotationLimit = Math.max(freeRotation, kMinRotationRadPerSec);
 		rotationSpeedRadPerSec = Math.max(-rotationLimit, Math.min(rotationLimit, rotationSpeedRadPerSec));
 
-		SmartDashboard.putNumber(
-				"DriveCommand/RotationSpeed", Units.radiansToRotations(rotationSpeedRadPerSec));
+		Logging.logDouble("/DriveCommand/RotationSpeed",
+				Units.radiansToRotations(rotationSpeedRadPerSec), "rps", Logging.Destination.LOG_ONLY);
 
-		ChassisSpeeds speeds = ChassisSpeeds.fromFieldRelativeSpeeds(
-				limitedVx,
-				limitedVy,
-				rotationSpeedRadPerSec,
-				chassis.getEstimatedPose().getRotation());
+		ChassisVelocities speeds = new ChassisVelocities(limitedVx, limitedVy, rotationSpeedRadPerSec)
+				.toRobotRelative(chassis.getEstimatedPose().getRotation());
 
 		chassis.setTargetSpeeds(speeds);
 	}

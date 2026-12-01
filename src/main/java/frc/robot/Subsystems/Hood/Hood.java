@@ -1,21 +1,21 @@
 package frc.robot.Subsystems.Hood;
 
-import static edu.wpi.first.units.Units.Degrees;
-import static edu.wpi.first.units.Units.DegreesPerSecond;
-import static edu.wpi.first.units.Units.Volts;
+import static org.wpilib.units.Units.Degrees;
+import static org.wpilib.units.Units.DegreesPerSecond;
+import static org.wpilib.units.Units.Volts;
 
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.overture.lib.motorcontrollers.OverTalonFX;
 
-import edu.wpi.first.math.filter.Debouncer;
-import edu.wpi.first.math.filter.Debouncer.DebounceType;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.Voltage;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.wpilib.math.filter.Debouncer;
+import org.wpilib.math.filter.Debouncer.DebounceType;
+import org.wpilib.math.util.Units;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.Voltage;
+import com.overture.lib.utils.Logging;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants;
 
 public class Hood extends SubsystemBase {
@@ -31,7 +31,7 @@ public class Hood extends SubsystemBase {
 
 	private boolean homed = false;
 	private final Debouncer touchingDebouncer = new Debouncer(HoodConstants.Control.HomingSettleTime,
-			DebounceType.kRising);
+			DebounceType.RISING);
 
 
 	private int multiplier = 0;
@@ -134,13 +134,9 @@ public class Hood extends SubsystemBase {
 	}
 
 	public void updateTelemetry() {
-		// SmartDashboard.putNumber("Subsystems/Hood/Position", getPosition());
-		// SmartDashboard.putNumber("Subsystems/Hood/Target", getTarget());
-		// SmartDashboard.putNumber("Subsystems/Hood/Error", getError());
-		SmartDashboard.putBoolean("Subsystems/Hood/AtTarget", isAtTarget());
-
-		SmartDashboard.putNumber("Subsystems/Hood/Velocity", getVelocity());
-		SmartDashboard.putBoolean("Subsystems/Hood/Homed", homed);
+		Logging.logBoolean("/Subsystems/Hood/AtTarget", isAtTarget(), Logging.Destination.LOG_ONLY);
+		Logging.logDouble("/Subsystems/Hood/Velocity", getVelocity(), "deg/s", Logging.Destination.LOG_ONLY);
+		Logging.logBoolean("/Subsystems/Hood/Homed", homed, Logging.Destination.LOG_ONLY);
 	}
 
 	@Override

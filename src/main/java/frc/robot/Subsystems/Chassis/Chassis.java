@@ -4,16 +4,17 @@
 
 package frc.robot.Subsystems.Chassis;
 
-import com.ctre.phoenix6.hardware.Pigeon2;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.overture.lib.sensors.OverPigeon;
 import com.overture.lib.subsystems.swerve.SwerveChassis;
 import com.overture.lib.subsystems.swerve.SwerveModule;
 import com.overture.lib.subsystems.swerve.SwerveModuleConfig;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
-import edu.wpi.first.math.util.Units;
+import org.wpilib.framework.RobotBase;
+import org.wpilib.hardware.imu.OnboardIMU;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.SwerveDriveKinematics;
+import org.wpilib.math.util.Units;
 import frc.robot.Constants.RobotConstants;
 
 /**
@@ -44,6 +45,7 @@ public class Chassis extends SwerveChassis {
 	private static final double kTrackYInches = 10.875;
 
 	private final OverPigeon pigeon = new OverPigeon(13, RobotConstants.overCANivore);
+	private final OnboardIMU onboardImu = new OnboardIMU(OnboardIMU.MountOrientation.FLAT);
 
 	private final SwerveModule frontLeftModule = new SwerveModule(frontLeftConfig());
 	private final SwerveModule frontRightModule = new SwerveModule(frontRightConfig());
@@ -111,6 +113,25 @@ public class Chassis extends SwerveChassis {
 	@Override
 	public Rotation2d getRotation2d() {
 		return pigeon.getRotation2d();
+	}
+
+	@Override
+	protected double getAngularVelocityRadiansPerSecond() {
+		return pigeon.getAngularVelocityZRadiansPerSecond();
+	}
+
+	@Override
+	protected double getMeasuredAccelerationXMetersPerSecondSquared() {
+		return RobotBase.isSimulation()
+				? onboardImu.getAccelX()
+				: pigeon.getLinearAccelerationXMetersPerSecondSquared();
+	}
+
+	@Override
+	protected double getMeasuredAccelerationYMetersPerSecondSquared() {
+		return RobotBase.isSimulation()
+				? onboardImu.getAccelY()
+				: pigeon.getLinearAccelerationYMetersPerSecondSquared();
 	}
 
 	private static SwerveModuleConfig baseModuleConfig() {

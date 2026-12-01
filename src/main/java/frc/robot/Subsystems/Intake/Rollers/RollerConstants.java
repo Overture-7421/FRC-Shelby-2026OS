@@ -8,8 +8,8 @@ import com.ctre.phoenix6.configs.VoltageConfigs;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 
-import edu.wpi.first.units.measure.Voltage;
-import static edu.wpi.first.units.Units.*;
+import org.wpilib.units.measure.Voltage;
+import static org.wpilib.units.Units.*;
 
 public class RollerConstants {
 
@@ -22,7 +22,7 @@ public class RollerConstants {
 	public static int motorCanId = 32; // Right, the leader
 	public static int MotorCanId2 = 31; // Left, follows the leader inverted
 
-	public static final double GearRatio = (1 / 1);
+	public static final double GearRatio = 1.0;
 
 	public static TalonFXConfiguration motorConfig() {
 		return new TalonFXConfiguration()

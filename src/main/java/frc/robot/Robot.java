@@ -4,17 +4,19 @@
 
 package frc.robot;
 
-import com.overture.lib.robots.OverRobot;
+import com.overture.lib.utils.Logging;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.CommandScheduler;
+import org.wpilib.framework.TimedRobot;
 
-public class Robot extends OverRobot {
+public class Robot extends TimedRobot {
   private Command m_autonomousCommand;
 
   private final RobotContainer m_robotContainer;
 
   public Robot() {
+    Logging.startLogging();
     m_robotContainer = new RobotContainer();
   }
 
@@ -61,15 +63,4 @@ public class Robot extends OverRobot {
 
   @Override
   public void teleopExit() {}
-
-  @Override
-  public void testInit() {
-    CommandScheduler.getInstance().cancelAll();
-  }
-
-  @Override
-  public void testPeriodic() {}
-
-  @Override
-  public void testExit() {}
 }

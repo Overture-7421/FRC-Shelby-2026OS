@@ -1,7 +1,7 @@
 package frc.robot.commands;
 
 
-import edu.wpi.first.wpilibj2.command.Command;
+import org.wpilib.command2.Command;
 import frc.robot.Subsystems.Intake.Pivot.Pivot;
 import frc.robot.Subsystems.Intake.Pivot.PivotConstants;
 import frc.robot.Subsystems.Intake.Rollers.Roller;
@@ -23,13 +23,13 @@ public class EmergencyCompress extends Command{
     @Override
     public void execute(){
         pivot.setMotorSlow(PivotConstants.States.Closed);
-        roller.setVoltage(RollerConstants.CompressingVoltage);
+        roller.setTarget(RollerConstants.CompressingVoltage);
     }
 
     @Override
     public void end(boolean interrupted){
         pivot.setMotor(PivotConstants.States.Open);
-        roller.setVoltage(RollerConstants.OffVoltage);
+        roller.setTarget(RollerConstants.OffVoltage);
     }
 
 
