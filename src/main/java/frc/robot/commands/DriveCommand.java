@@ -45,6 +45,8 @@ public class DriveCommand extends Command {
 	private int allianceMulti = 1;
 	private final double slowMulti = 1.0;
 
+	private final boolean useTeleopAccelCaps;
+
 	/**
 	 * Builds the drive command.
 	 *
@@ -54,6 +56,8 @@ public class DriveCommand extends Command {
 	public DriveCommand(Chassis chassis, OverXboxController gamepad) {
 		this.chassis = chassis;
 		this.gamepad = gamepad;
+		String v = Chassis.activeVariant();
+		this.useTeleopAccelCaps = v.equals("v1") || v.equals("v4_caps");
 
 		addRequirements(chassis);
 	}
@@ -88,10 +92,12 @@ public class DriveCommand extends Command {
 				? shapedMagnitude / Math.hypot(stickX, stickY) * chassis.getMaxModuleSpeed() * slowMulti
 				: 0.0;
 
-		// Shooting while moving needs no cap here: a pass scales this translation
-		// itself
-		// through VisionAlignCmd's speeds helper
-		limitTranslation(stickX * stickScale, stickY * stickScale);
+		if (useTeleopAccelCaps) {
+			limitTranslation(stickX * stickScale, stickY * stickScale);
+		} else {
+			limitedVx = stickX * stickScale;
+			limitedVy = stickY * stickScale;
+		}
 
 		double rotationSpeedRadPerSec = Units
 				.rotationsToRadians(Utils.applyAxisFilter(gamepad.getRightX(), 0.06, 0.3) * -1.0);
@@ -182,7 +188,7 @@ public class DriveCommand extends Command {
 
 	@Override
 	public void end(boolean interrupted) {
-		chassis.disableSpeedHelper();
+		// Per-loop intents and speed modifiers expire automatically.
 	}
 
 	@Override

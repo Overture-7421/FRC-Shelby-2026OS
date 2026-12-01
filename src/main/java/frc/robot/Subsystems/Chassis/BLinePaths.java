@@ -80,6 +80,12 @@ public final class BLinePaths {
 		if (constraints.getMinVelocityDegPerSec().isEmpty()) {
 			constraints.setMinVelocityDegPerSec(MinVelocityDegPerSec);
 		}
+		if (Chassis.activeVariant().equals("v4_fast")) {
+			constraints.setMaxVelocityMetersPerSec(4.8);
+			constraints.setMaxAccelerationMetersPerSec2(14.0);
+			constraints.setMaxVelocityDegPerSec(720.0);
+			constraints.setMaxAccelerationDegPerSec2(2000.0);
+		}
 		path.setPathConstraints(constraints);
 		return path;
 	}

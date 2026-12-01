@@ -9,7 +9,7 @@ java {
     targetCompatibility = JavaVersion.VERSION_25
 }
 
-def overtureLibVersion = project.findProperty('overtureLibVersion') ?: '2027.0.0-v1'
+def overtureLibVersion = project.findProperty('overtureLibVersion') ?: '2027.0.0-v4'
 
 application.mainClass = "frc.robot.Main"
 wpi.java.runSimWithDebugJni = false
@@ -24,6 +24,7 @@ dependencies {
     implementation wpi.java.deps.wpilib()
     implementation wpi.java.vendor.java()
     implementation "com.overture.lib:OvertureLib-java:${overtureLibVersion}"
+    implementation "com.fasterxml.jackson.core:jackson-databind:2.19.2"
 
     nativeDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.desktop)
     nativeDebug wpi.java.vendor.jniDebug(wpi.platforms.desktop)

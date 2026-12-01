@@ -9,6 +9,7 @@ import com.overture.lib.utils.Logging;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.framework.TimedRobot;
+import org.wpilib.tunable.TunableRegistry;
 
 public class Robot extends TimedRobot {
   private Command m_autonomousCommand;
@@ -18,10 +19,12 @@ public class Robot extends TimedRobot {
   public Robot() {
     Logging.startLogging();
     m_robotContainer = new RobotContainer();
+    TunableRegistry.update();
   }
 
   @Override
   public void robotPeriodic() {
+    TunableRegistry.update();
     CommandScheduler.getInstance().run();
     m_robotContainer.updateTelemetry();
   }
@@ -37,6 +40,7 @@ public class Robot extends TimedRobot {
 
   @Override
   public void autonomousInit() {
+    TunableRegistry.update();
     m_autonomousCommand = m_robotContainer.getAutonomousCommand();
 
     if (m_autonomousCommand != null) {

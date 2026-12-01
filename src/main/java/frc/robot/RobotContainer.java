@@ -79,6 +79,7 @@ public class RobotContainer {
 	// Autonomous
 	private final BLinePaths paths = new BLinePaths(chassis);
 	private final Selectable<Command> autoChooser = new Selectable<>();
+	private final java.util.Map<String, Command> autoByName = new java.util.LinkedHashMap<>();
 
 	// Shooter trims via WPILib 2027 Tunables, 1.0 means the table as it is
 	private final TunableDouble hubShooterMulti = Tunables.addDouble("/LaunchCommand/HubShooterMulti", 1.0);
@@ -155,24 +156,35 @@ public class RobotContainer {
 		// No tuning controller
 	}
 
-	private void configureAutos() {
-		autoChooser.addDefault("None", Commands.none());
+	private void addAuto(String name, Command cmd) {
+		autoChooser.add(name, cmd);
+		autoByName.put(name, cmd);
+	}
 
-		autoChooser.add("Double pass right", AutoRoutines.DoublePass(paths, autos, false));
-		autoChooser.add("Double pass left", AutoRoutines.DoublePass(paths, autos, true));
-		autoChooser.add("Alternate double pass right", AutoRoutines.AlternateDoublePass(paths, autos, false));
-		autoChooser.add("Alternate double pass left", AutoRoutines.AlternateDoublePass(paths, autos, true));
-		autoChooser.add("Follower Extended right", AutoRoutines.FollowerExtended(paths, autos, false));
-		autoChooser.add("Follower Extended left", AutoRoutines.FollowerExtended(paths, autos, true));
-		autoChooser.add("Follower Close right", AutoRoutines.FollowerClose(paths, autos, false));
-		autoChooser.add("Follower Close left", AutoRoutines.FollowerClose(paths, autos, true));
-		autoChooser.add("Follower CloseTrench right", AutoRoutines.FollowerCloseTrench(paths, autos, false));
-		autoChooser.add("Follower CloseTrench left", AutoRoutines.FollowerCloseTrench(paths, autos, true));
+	private void configureAutos() {
+		Command none = Commands.none();
+		autoChooser.addDefault("None", none);
+		autoByName.put("None", none);
+
+		addAuto("Double pass right", AutoRoutines.DoublePass(paths, autos, false));
+		addAuto("Double pass left", AutoRoutines.DoublePass(paths, autos, true));
+		addAuto("Alternate double pass right", AutoRoutines.AlternateDoublePass(paths, autos, false));
+		addAuto("Alternate double pass left", AutoRoutines.AlternateDoublePass(paths, autos, true));
+		addAuto("Follower Extended right", AutoRoutines.FollowerExtended(paths, autos, false));
+		addAuto("Follower Extended left", AutoRoutines.FollowerExtended(paths, autos, true));
+		addAuto("Follower Close right", AutoRoutines.FollowerClose(paths, autos, false));
+		addAuto("Follower Close left", AutoRoutines.FollowerClose(paths, autos, true));
+		addAuto("Follower CloseTrench right", AutoRoutines.FollowerCloseTrench(paths, autos, false));
+		addAuto("Follower CloseTrench left", AutoRoutines.FollowerCloseTrench(paths, autos, true));
 
 		Tunables.publish("/AutoChooser", autoChooser);
 	}
 
 	public Command getAutonomousCommand() {
+		String envAuto = System.getenv("SHELBY_AUTO");
+		if (envAuto != null && autoByName.containsKey(envAuto)) {
+			return autoByName.get(envAuto);
+		}
 		return autoChooser.getSelected();
 	}
 
@@ -182,7 +194,7 @@ public class RobotContainer {
 	}
 
 	public void updateTelemetry() {
-		chassis.shuffleboardPeriodic();
+		// SwerveChassis publishes its own telemetry & connection alerts automatically in periodic().
 		hood.updateTelemetry();
 		pivot.updateTelemetry();
 		roller.updateTelemetry();
