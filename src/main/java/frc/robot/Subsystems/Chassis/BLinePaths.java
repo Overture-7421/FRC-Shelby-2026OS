@@ -26,6 +26,7 @@ public final class BLinePaths {
 	private final FollowPathV2.Builder builder;
 
 	private final Map<String, Path> loadedPaths = new HashMap<>();
+	private boolean warmedUp = false;
 
 	public BLinePaths(Chassis chassis) {
 		this.chassis = chassis;
@@ -61,10 +62,31 @@ public final class BLinePaths {
 
 	private Command build(String pathName, boolean mirrored, boolean resetPose) {
 		Path path = load(pathName);
+		if (!warmedUp) {
+			warmUp(path);
+			warmedUp = true;
+		}
 		return Commands.defer(() -> {
 			FollowPathV2 cmd = builder.build(path).withShouldMirror(() -> mirrored);
 			return resetPose ? cmd.withPoseReset() : cmd;
 		}, Set.of(chassis));
+	}
+
+	private void warmUp(Path path) {
+		FollowPathV2 follower = new FollowPathV2.Builder(
+				DriveType.SWERVE,
+				chassis,
+				chassis::getEstimatedPose,
+				pose -> {},
+				chassis::getCurrentSpeeds,
+				speeds -> {},
+				new PIDController(3.5, 0.0, 0.15),
+				new PIDController(6.0, 0.0, 0.3),
+				new PIDController(4.0, 0.0, 0.0))
+				.build(path);
+		follower.initialize();
+		follower.execute();
+		follower.end(false);
 	}
 
 	private Path load(String pathName) {
