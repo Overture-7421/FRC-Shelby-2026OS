@@ -7,10 +7,8 @@ import static edu.wpi.first.units.Units.MetersPerSecond;
 import com.overture.lib.math.InterpolatingTable;
 import com.overture.lib.utils.AllianceFlip;
 
-import edu.wpi.first.math.controller.ProfiledPIDController;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.units.measure.Angle;
 import edu.wpi.first.units.measure.Distance;
 import edu.wpi.first.units.measure.LinearVelocity;
@@ -106,12 +104,6 @@ public final class LaunchConstants {
 	public static final double HeadingKP = 6.0;
 	public static final double HeadingKD = 0.6;
 	public static final double HeadingMaxVelocity = 9.0; // rad/s
-	public static final double HeadingMaxAcceleration = 12.0; // rad/s^2
-
-	public static ProfiledPIDController newHeadingController() {
-		return new ProfiledPIDController(HeadingKP, 0.0, HeadingKD,
-				new TrapezoidProfile.Constraints(HeadingMaxVelocity, HeadingMaxAcceleration));
-	}
 
 	public static Translation2d getHubPose() {
 		return AllianceFlip.flipIfRed(HubPose);
