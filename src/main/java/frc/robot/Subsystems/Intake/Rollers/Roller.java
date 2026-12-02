@@ -6,7 +6,6 @@ import com.ctre.phoenix6.controls.VoltageOut;
 import com.overture.lib.motorcontrollers.OverTalonFX;
 
 import org.wpilib.units.measure.Voltage;
-// import frc.robot.util.Dashboard;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants;
@@ -49,11 +48,6 @@ public class Roller extends SubsystemBase{
     public double getVelocity(){
         return rollerLeadMotor.getVelocity().getValueAsDouble();
     }
-
-	public void updateTelemetry() {
-		// Dashboard.putNumber("Subsystems/Roller/Voltage", getVoltage());
-		// Dashboard.putNumber("Subsystems/Roller/Target", getTarget());
-	}
 
 	@Override
 	public void periodic() {

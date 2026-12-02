@@ -73,7 +73,6 @@ public class EjectCommand extends Command {
 				compressing = true;
 			}
 		} else {
-			// indexer.setMotorPreload();
 			shootingTimer.stop();
 			shootingTimer.reset();
 			openIntake();

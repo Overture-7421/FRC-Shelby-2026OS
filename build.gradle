@@ -19,11 +19,17 @@ repositories {
     mavenCentral()
 }
 
+configurations.configureEach {
+    resolutionStrategy.cacheChangingModulesFor 0, 'seconds'
+}
+
 dependencies {
     annotationProcessor wpi.java.deps.wpilibAnnotations()
     implementation wpi.java.deps.wpilib()
     implementation wpi.java.vendor.java()
-    implementation "com.overture.lib:OvertureLib-java:${overtureLibVersion}"
+    implementation("com.overture.lib:OvertureLib-java:${overtureLibVersion}") {
+        changing = true
+    }
     implementation "com.fasterxml.jackson.core:jackson-databind:2.19.2"
 
     nativeDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.desktop)

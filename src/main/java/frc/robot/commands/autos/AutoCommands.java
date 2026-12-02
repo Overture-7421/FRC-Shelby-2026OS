@@ -4,8 +4,6 @@
 
 package frc.robot.commands.autos;
 
-import static org.wpilib.units.Units.RotationsPerSecond;
-
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import frc.robot.Subsystems.Chassis.Chassis;
@@ -17,7 +15,6 @@ import frc.robot.Subsystems.Intake.Rollers.Roller;
 import frc.robot.Subsystems.Intake.Rollers.RollerConstants;
 import frc.robot.Subsystems.Shooter.Shooter;
 import frc.robot.commands.LaunchCommand;
-import frc.robot.commands.LaunchConstants;
 import frc.robot.commands.LaunchModes;
 import bline.commands.FollowPathV2;
 
@@ -71,8 +68,7 @@ public final class AutoCommands {
 	/**
 	 * Drives a path with the intake out and the rollers in, then rollers off. The
 	 * pivot stays out, the next launch closes it. Meanwhile the hood homes if it has
-	 * not since boot and the shooter spins up to what a hub shot needs from where
-	 * the robot is, so the shot after the path starts ready.
+	 * not since boot.
 	 *
 	 * <p>
 	 * The homing has to be here: an auto is one group and it holds the hood for its
@@ -88,17 +84,10 @@ public final class AutoCommands {
 						pivot.setPosition(PivotConstants.States.Open),
 						roller.setVoltage(RollerConstants.IntakingVoltage)),
 				homeHood())
-				// preSpin())
 				.andThen(roller.setVoltage(RollerConstants.OffVoltage));
 	}
 
 	private Command homeHood() {
 		return Commands.either(Commands.none(), hood.HoodHoming(), hood::isHomed);
-	}
-
-
-	private Command preSpin() {
-		return shooter.trackVelocity(() -> RotationsPerSecond.of(LaunchConstants.DistanceToShooterForHub
-				.get(chassis.getEstimatedPose().getTranslation().getDistance(LaunchConstants.getHubPose()))));
 	}
 }

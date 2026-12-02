@@ -14,16 +14,13 @@ import org.wpilib.command2.Command;
 import frc.robot.Subsystems.Chassis.Chassis;
 
 /**
- * Translates driver joystick inputs into field-relative chassis velocity intent.
- *
- * <p>No hand-tuned teleop acceleration or deceleration caps live here: {@link Chassis} handles
- * COM weight transfer, tire traction, and battery-sag current budgeting identically in teleop and
- * autonomous.
+ * Translates driver joystick inputs into angular-rate phase-compensated field-relative chassis
+ * velocity intent.
  */
 public class DriveCommand extends Command {
 	private static final double kTranslationDeadband = 0.11;
 	private static final double kTranslationExpo = 0.2;
-	private static final double kMinRotationRadPerSec = Units.rotationsToRadians(0.6);
+	private static final double kMaxRotationRadPerSec = Units.rotationsToRadians(1.5);
 
 	private final Chassis chassis;
 	private final OverXboxController gamepad;
@@ -53,19 +50,14 @@ public class DriveCommand extends Command {
 		double vx = stickX * stickScale;
 		double vy = stickY * stickScale;
 
-		double rotationSpeedRadPerSec = Units
-				.rotationsToRadians(Utils.applyAxisFilter(gamepad.getRightX(), 0.06, 0.3) * -1.0);
-
-		double freeRotation = Math.max(0.0, chassis.getMaxModuleSpeed() - Math.hypot(vx, vy))
-				/ chassis.getDriveBaseRadius();
-		double rotationLimit = Math.max(freeRotation, kMinRotationRadPerSec);
-		rotationSpeedRadPerSec = Math.clamp(rotationSpeedRadPerSec, -rotationLimit, rotationLimit);
+		double rotationSpeedRadPerSec = Utils.applyAxisFilter(gamepad.getRightX(), 0.06, 0.3)
+				* -kMaxRotationRadPerSec;
 
 		Logging.logDouble("/DriveCommand/RotationSpeed",
 				Units.radiansToRotations(rotationSpeedRadPerSec), "rps", Logging.Destination.LOG_ONLY);
 
-		ChassisVelocities robotRelative = new ChassisVelocities(vx, vy, rotationSpeedRadPerSec)
-				.toRobotRelative(chassis.getEstimatedPose().getRotation());
+		ChassisVelocities robotRelative =
+				chassis.fieldToRobotRelative(new ChassisVelocities(vx, vy, rotationSpeedRadPerSec));
 		chassis.setTargetSpeeds(robotRelative);
 	}
 

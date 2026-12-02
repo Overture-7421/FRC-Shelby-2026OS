@@ -30,16 +30,17 @@ public class Chassis extends SwerveChassis {
 		resetHeading();
 	}
 
-	public double getDriveBaseRadius() {
-		return Units.inchesToMeters(Math.hypot(kTrackXInches, kTrackYInches));
-	}
-
 	private static SwerveChassisConfig buildConfig() {
 		return SwerveChassisConfig.builder()
 				.canBus(RobotConstants.overCANivore)
 				.pigeonId(13)
 				.moduleGeometryMeters(Units.inchesToMeters(2.0 * kTrackXInches), Units.inchesToMeters(2.0 * kTrackYInches))
-				.drivetrain(DCMotor.getKrakenX60Foc(1), kDriveGearRatio, kTurnGearRatio, kWheelDiameterMeters)
+				.drivetrain(
+						DCMotor.getKrakenX60Foc(1),
+						DCMotor.getKrakenX44Foc(1),
+						kDriveGearRatio,
+						kTurnGearRatio,
+						kWheelDiameterMeters)
 				.massKg(68.03886)
 				.centerOfMass(new Translation3d(0.0, 0.0, 0.20))
 				.currentLimitsAmps(120.0, 60.0)
@@ -67,7 +68,9 @@ public class Chassis extends SwerveChassis {
 		config.DriveMotorConfig.CurrentLimits.SupplyCurrentLimit = 60.0;
 		config.DriveMotorConfig.CurrentLimits.StatorCurrentLimitEnable = true;
 		config.DriveMotorConfig.CurrentLimits.StatorCurrentLimit = 120.0;
-		config.TurnMotorConfig.Slot0.withKP(40.0).withKS(0.15);
+		config.TurnMotorConfig.CurrentLimits.SupplyCurrentLimitEnable = true;
+		config.TurnMotorConfig.CurrentLimits.SupplyCurrentLimit = 40.0;
+		config.TurnMotorConfig.Slot0.withKP(75.0).withKD(0.40).withKS(0.15);
 		config.TurnMotorConfig.MotorOutput.Inverted = InvertedValue.CounterClockwise_Positive;
 		config.DriveMotorConfig.MotorOutput.Inverted = InvertedValue.CounterClockwise_Positive;
 		return config;

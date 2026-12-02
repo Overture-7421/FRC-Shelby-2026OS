@@ -4,9 +4,6 @@
 
 package frc.robot;
 
-import static org.wpilib.units.Units.RotationsPerSecond;
-import static org.wpilib.units.Units.Volts;
-
 import com.overture.lib.gamepads.OverXboxController;
 import com.overture.lib.subsystems.vision.CameraConfig;
 import com.overture.lib.subsystems.vision.CameraKind;
@@ -43,9 +40,7 @@ import frc.robot.Subsystems.Intake.Rollers.RollerConstants;
 import frc.robot.Subsystems.Shooter.Shooter;
 import frc.robot.Subsystems.Shooter.ShooterConstants;
 import frc.robot.commands.DriveCommand;
-import frc.robot.commands.EmergencyCompress;
 import frc.robot.commands.LaunchCommand;
-import frc.robot.commands.LaunchConstants;
 import frc.robot.commands.LaunchModes;
 import frc.robot.commands.autos.AutoCommands;
 import frc.robot.commands.autos.AutoRoutines;
@@ -94,8 +89,6 @@ public class RobotContainer {
 
 	public RobotContainer() {
 		configDriverBindings();
-		// configOperatorBindings();
-		// configCharacterizationBindings();
 		configureAutos();
 	}
 
@@ -135,23 +128,7 @@ public class RobotContainer {
 				LaunchModes.HUB, () -> getShooterMulti(LaunchModes.HUB), intakeInUse));
 		driver.leftBumper().whileTrue(new LaunchCommand(shooter, hood, chassis, indexer, pivot, roller,
 				LaunchModes.PASS, () -> getShooterMulti(LaunchModes.PASS), intakeInUse));
-
-	}
-
-	public void configOperatorBindings() {
-		// operator.x().whileTrue(new EmergencyCompress(pivot, roller));
-		// operator.y().onTrue(hood.HoodHoming());
-		// operator.povUp().onTrue(hood.AddOffset(1));
-		// operator.povDown().onTrue(hood.AddOffset(-1));
-		// operator.povRight().onTrue(shooter.AddOffset(1));
-		// operator.povLeft().onTrue(shooter.AddOffset(-1));
-		// operator.a().whileTrue(indexer.setVoltage(Volts.of(0.0)));
-		// operator.b().whileTrue(shooter.setVoltage(Volts.of(0.0)));
-
-	}
-
-	public void configCharacterizationBindings() {
-		// No tuning controller
+		driver.rightBumper().onTrue(chassis.dodge(driver.rightBumper(), driver::setRumble));
 	}
 
 	private void addAuto(String name, Command cmd) {
@@ -192,10 +169,12 @@ public class RobotContainer {
 	}
 
 	public void updateTelemetry() {
-		// SwerveChassis publishes its own telemetry & connection alerts automatically in periodic().
+		// Flush swerve commands & speed modifiers scheduled during CommandScheduler.run() on the
+		// exact same 20 ms tick (eliminating 1-loop scheduler pipeline latency).
+		chassis.flushOutputs();
+
 		hood.updateTelemetry();
 		pivot.updateTelemetry();
-		roller.updateTelemetry();
 		indexer.updateTelemetry();
 		shooter.updateTelemetry();
 
@@ -215,10 +194,6 @@ public class RobotContainer {
 		return hubShooterMulti.get();
 	}
 
-	private double getHubDistance() {
-		return chassis.getEstimatedPose().getTranslation().getDistance(LaunchConstants.getHubPose());
-	}
-
 	// Switches both Limelights to the alliance pipeline, once per change
 	private void updateLimelightPipelines() {
 		int wanted = UtilityFunctions.isRedAlliance() ? redPipeline : bluePipeline;
@@ -229,10 +204,9 @@ public class RobotContainer {
 		}
 	}
 
-	// A tag in front of any of the four cameras counts
+	// Whether either Limelight sees a tag
 	public boolean isAnyTagVisible() {
 		return LimelightHelpers.getTV(limelightRightName) || LimelightHelpers.getTV(limelightLeftName);
-		// || photonSeesTag(camRightName) || photonSeesTag(camLeftName);
 	}
 
 	private OverVision createVision() {
@@ -243,12 +217,12 @@ public class RobotContainer {
 						new Transform3d(
 								Units.inchesToMeters(-13.659907), Units.inchesToMeters(1.7318223), Units.inchesToMeters(14.785706),
 								new Rotation3d(0.0, Units.degreesToRadians(-15.0), Math.PI)))
-						.withLimelightModel(LimelightModel.LL3G),
+						.withLimelightModel(LimelightModel.LL4),
 				new CameraConfig(limelightRightName, CameraKind.LIMELIGHT,
 						new Transform3d(
 								Units.inchesToMeters(-13.463993), Units.inchesToMeters(-1.732177), Units.inchesToMeters(14.999332),
 								new Rotation3d(0.0, Units.degreesToRadians(-30.0), Math.PI)))
-						.withLimelightModel(LimelightModel.LL3G));
+						.withLimelightModel(LimelightModel.LL4));
 		return new OverVision(tagLayout, chassis, defaults, cameras);
 	}
 }
