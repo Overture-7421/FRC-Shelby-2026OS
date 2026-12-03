@@ -70,21 +70,18 @@ public class VisionAlignCmd extends Command {
 		}
 
 		Translation2d movingGoalLocation = targetCoords;
-		double targetOmegaFF = 0.0;
 		if (launchMode == LaunchModes.PASS) {
 			targetWhileMoving.setTargetLocation(targetCoords);
 			ChassisVelocities speed = chassis.getCurrentSpeeds().toFieldRelative(chassisPose.getRotation());
 			ChassisAccels accel = ChassisAccels.fromRobotRelativeAccels(
 					chassis.getCurrentAccels(), chassisPose.getRotation());
 			movingGoalLocation = targetWhileMoving.getMovingTarget(chassisPose, speed, accel);
-			targetOmegaFF = TargetingWhileMoving.getFieldAimRate(
-					chassisPose.getTranslation(), speed, movingGoalLocation);
 		}
 
 		final Rotation2d targetAngle = movingGoalLocation.minus(chassisPose.getTranslation()).getAngle()
 				.orElse(Rotation2d.ZERO)
 				.plus(LaunchConstants.ShooterSide);
-		final double omegaFF = targetOmegaFF;
+		final Translation2d aimTarget = movingGoalLocation;
 		final double translationScalar = (launchMode == LaunchModes.PASS)
 				? LaunchConstants.PassTranslationScalar
 				: LaunchConstants.HubTranslationScalar;
@@ -93,7 +90,7 @@ public class VisionAlignCmd extends Command {
 		chassis.addSpeedModifier((desired, state) -> {
 			desired.vx *= translationScalar;
 			desired.vy *= translationScalar;
-			desired.omega = chassis.calculateHeadingOmega(state, targetAngle, omegaFF);
+			desired.omega = chassis.calculateAimPointOmega(state, aimTarget, LaunchConstants.ShooterSide);
 		});
 
 		double distanceToTarget = chassisPose.getTranslation().getDistance(movingGoalLocation);

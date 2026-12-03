@@ -100,11 +100,6 @@ public final class LaunchConstants {
 	// means pointing the back at the target, so the heading target gets this added
 	public static final Rotation2d ShooterSide = Rotation2d.fromDegrees(180.0);
 
-	// The heading controller that turns the robot at the target. Tuned on the robot
-	public static final double HeadingKP = 6.0;
-	public static final double HeadingKD = 0.6;
-	public static final double HeadingMaxVelocity = 9.0; // rad/s
-
 	public static Translation2d getHubPose() {
 		return AllianceFlip.flipIfRed(HubPose);
 	}

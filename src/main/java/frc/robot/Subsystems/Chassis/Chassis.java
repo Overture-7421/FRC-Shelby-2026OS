@@ -5,12 +5,10 @@
 package frc.robot.Subsystems.Chassis;
 
 import com.ctre.phoenix6.signals.InvertedValue;
-import com.overture.lib.subsystems.swerve.HeadingController;
 import com.overture.lib.subsystems.swerve.SwerveChassis;
 import com.overture.lib.subsystems.swerve.SwerveChassisConfig;
 import com.overture.lib.subsystems.swerve.SwerveModuleConfig;
 import frc.robot.Constants.RobotConstants;
-import frc.robot.commands.LaunchConstants;
 import org.wpilib.math.geometry.Translation3d;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.util.Units;
@@ -44,9 +42,6 @@ public class Chassis extends SwerveChassis {
 				.massKg(68.03886)
 				.centerOfMass(new Translation3d(0.0, 0.0, 0.20))
 				.currentLimitsAmps(120.0, 60.0)
-				.headingController(new HeadingController(
-						LaunchConstants.HeadingKP, LaunchConstants.HeadingKD,
-						LaunchConstants.HeadingMaxVelocity, Units.degreesToRadians(1.0)))
 				.modules(
 						module("Front Left", 4, 3, 12, -0.147705078125),
 						module("Front Right", 8, 7, 11, 0.116943359375),
