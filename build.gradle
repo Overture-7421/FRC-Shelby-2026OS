@@ -50,8 +50,12 @@ wpi.java.debugJni = false
 // Set this to true to enable desktop support.
 def includeDesktopSupport = true
 
-repositories {
-    mavenLocal()
+afterEvaluate {
+    def ml = repositories.findByName('MavenLocal')
+    if (ml != null) {
+        repositories.remove(ml)
+        repositories.addFirst(ml)
+    }
 }
 
 configurations.configureEach {
