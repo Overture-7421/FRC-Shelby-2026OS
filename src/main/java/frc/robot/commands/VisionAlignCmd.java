@@ -69,7 +69,6 @@ public class VisionAlignCmd extends Command {
 		}
 
 		Translation2d movingGoalLocation = targetCoords;
-		double targetOmegaFF = 0.0;
 		if (launchMode == LaunchModes.PASS) {
 			targetWhileMoving.setTargetLocation(targetCoords);
 			ChassisSpeeds speed = ChassisSpeeds.fromRobotRelativeSpeeds(
@@ -77,14 +76,12 @@ public class VisionAlignCmd extends Command {
 			ChassisAccels accel = ChassisAccels.fromRobotRelativeAccels(
 					chassis.getCurrentAccels(), chassisPose.getRotation());
 			movingGoalLocation = targetWhileMoving.getMovingTarget(chassisPose, speed, accel);
-			targetOmegaFF = TargetingWhileMoving.getFieldAimRate(
-					chassisPose.getTranslation(), speed, movingGoalLocation);
 		}
 
 		Translation2d delta = movingGoalLocation.minus(chassisPose.getTranslation());
 		final Rotation2d targetAngle = (delta.getNorm() > 1e-6 ? delta.getAngle() : Rotation2d.kZero)
 				.plus(LaunchConstants.ShooterSide);
-		final double omegaFF = targetOmegaFF;
+		final Translation2d aimTarget = movingGoalLocation;
 		final double translationScalar = (launchMode == LaunchModes.PASS)
 				? LaunchConstants.PassTranslationScalar
 				: LaunchConstants.HubTranslationScalar;
@@ -92,7 +89,8 @@ public class VisionAlignCmd extends Command {
 		chassis.addSpeedModifier((desired, state) -> {
 			desired.vxMetersPerSecond *= translationScalar;
 			desired.vyMetersPerSecond *= translationScalar;
-			desired.omegaRadiansPerSecond = chassis.calculateHeadingOmega(state, targetAngle, omegaFF);
+			desired.omegaRadiansPerSecond =
+					chassis.calculateAimPointOmega(state, aimTarget, LaunchConstants.ShooterSide);
 		});
 
 		double distanceToTarget = chassisPose.getTranslation().getDistance(movingGoalLocation);
