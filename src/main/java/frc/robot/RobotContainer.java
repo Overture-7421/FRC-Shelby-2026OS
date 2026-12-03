@@ -126,7 +126,7 @@ public class RobotContainer {
 				LaunchModes.HUB, () -> getShooterMulti(LaunchModes.HUB), intakeInUse));
 		driver.leftBumper().whileTrue(new LaunchCommand(shooter, hood, chassis, indexer, pivot, roller,
 				LaunchModes.PASS, () -> getShooterMulti(LaunchModes.PASS), intakeInUse));
-		driver.rightBumper().onTrue(chassis.dodge(driver.rightBumper(), driver::setRumble));
+		driver.rightBumper().onTrue(chassis.dodge(driver.rightBumper(), driver));
 	}
 
 	private void addAuto(String name, Command cmd) {
