@@ -167,8 +167,6 @@ public class RobotContainer {
 	}
 
 	public void updateTelemetry() {
-		chassis.flushOutputs();
-
 		hood.updateTelemetry();
 		pivot.updateTelemetry();
 		indexer.updateTelemetry();
