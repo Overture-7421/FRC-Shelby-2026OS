@@ -4,6 +4,7 @@
 
 package frc.robot;
 
+import com.overture.lib.robots.OvertureLoop;
 import com.overture.lib.utils.Logging;
 
 import org.wpilib.command2.Command;
@@ -24,8 +25,7 @@ public class Robot extends TimedRobot {
 
   @Override
   public void robotPeriodic() {
-    TunableRegistry.update();
-    CommandScheduler.getInstance().run();
+    OvertureLoop.run();
     m_robotContainer.updateTelemetry();
   }
 

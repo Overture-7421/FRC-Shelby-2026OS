@@ -169,10 +169,6 @@ public class RobotContainer {
 	}
 
 	public void updateTelemetry() {
-		// Flush swerve commands & speed modifiers scheduled during CommandScheduler.run() on the
-		// exact same 20 ms tick (eliminating 1-loop scheduler pipeline latency).
-		chassis.flushOutputs();
-
 		hood.updateTelemetry();
 		pivot.updateTelemetry();
 		indexer.updateTelemetry();
