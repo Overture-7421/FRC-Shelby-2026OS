@@ -32,7 +32,7 @@ public final class LaunchConstants {
 	// The pass target changes side when the robot crosses the middle of the field
 	// by this much, so it does not swap while driving near the midline
 	public static final double FieldMidline = AllianceFlip.getFieldWidth() / 2.0;
-	public static final double PassOverlap = 1.0;
+	public static final double PassOverlap = 0.3;
 
 	private static final double ShooterPassOffset = -4;
 	private static final double HoodPassOffset = 2;
@@ -79,20 +79,14 @@ public final class LaunchConstants {
 			5.0, 33.0 + HoodPassOffset,
 			10.0, 37.0 + HoodPassOffset);
 
-	// Distance to the pass target in meters -> seconds the fuel spends in the air.
-	// Only passes lead the target, the hub is shot at standing still
-	public static final InterpolatingTable DistanceToTimeOfFlightForPass = new InterpolatingTable(
-			0.5, 0.5,
-			6.0, 0.83,
-			10.0, 1.1);
-
 	// What has to be true before the indexer is allowed to feed the shooter
 	public static final Angle HubChassisTolerance = Degrees.of(4.0);
 	public static final LinearVelocity HubSpeedTolerance = MetersPerSecond.of(0.15);
 	public static final Distance HubMinimumDistance = Meters.of(1.5);
 
 	public static final Angle PassChassisTolerance = Degrees.of(5.0);
-	public static final LinearVelocity PassSpeedTolerance = MetersPerSecond.of(1.0);
+	// Passes are thrown standing still, like hub shots
+	public static final LinearVelocity PassSpeedTolerance = MetersPerSecond.of(0.15);
 
 	// How much of the driver's translation gets through while the chassis aligns
 	public static final double HubTranslationScalar = 1.0;

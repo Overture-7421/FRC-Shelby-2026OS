@@ -45,9 +45,11 @@ public class AutoRoutines {
 	public static Command FollowerClose(BLinePaths paths, AutoCommands autos, boolean mirrored) {
 
 		return new SequentialCommandGroup(
-				new WaitCommand(2),
+				new WaitCommand(1.5),
 				autos.intakeAlong(paths.resetAndFollow("FollowerClose", mirrored)),
-				autos.hubShot(2.7));
+				autos.hubShot(3.5));
+		// autos.intakeAlong(paths.follow("Extension", mirrored))); // Delete later
+
 	}
 
 	public static Command FollowerCloseTrench(BLinePaths paths, AutoCommands autos, boolean mirrored) {

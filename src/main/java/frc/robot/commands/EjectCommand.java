@@ -67,7 +67,7 @@ public class EjectCommand extends Command {
 			// Starts counting on the first loop the shot is fed, does nothing after
 			shootingTimer.start();
 
-			if (shootingTimer.hasElapsed(0.5) && !intakeInUse.getAsBoolean()) {
+			if (shootingTimer.hasElapsed(0.35) && !intakeInUse.getAsBoolean()) {
 				pivot.setMotorSlow(PivotConstants.States.Closed);
 				roller.setTarget(RollerConstants.CompressingVoltage);
 				compressing = true;

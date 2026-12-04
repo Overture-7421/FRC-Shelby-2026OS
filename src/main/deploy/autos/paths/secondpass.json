@@ -79,6 +79,11 @@
       }
     },
     {
+      "type": "event_trigger",
+      "t_ratio": 0.21646,
+      "lib_key": "intakeOff"
+    },
+    {
       "type": "rotation",
       "rotation_radians": -3.11128,
       "t_ratio": 0.77186,

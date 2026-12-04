@@ -4,6 +4,7 @@
 
 package frc.robot.commands.autos;
 
+import static edu.wpi.first.units.Units.Degree;
 import static edu.wpi.first.units.Units.RotationsPerSecond;
 
 import edu.wpi.first.wpilibj2.command.Command;
@@ -38,7 +39,7 @@ public final class AutoCommands {
 	private final DoubleSupplier hubMulti;
 
 	/**
-	 * @param hubMulti   the hub shooter trim from the dashboard, read fresh each loop
+	 * @param hubMulti the hub shooter trim from the dashboard, read fresh each loop
 	 */
 	public AutoCommands(Shooter shooter, Hood hood, Chassis chassis, Indexer indexer, Pivot pivot, Roller roller,
 			DoubleSupplier hubMulti) {
@@ -70,13 +71,15 @@ public final class AutoCommands {
 
 	/**
 	 * Drives a path with the intake out and the rollers in, then rollers off. The
-	 * pivot stays out, the next launch closes it. Meanwhile the hood homes if it has
+	 * pivot stays out, the next launch closes it. Meanwhile the hood homes if it
+	 * has
 	 * not since boot and the shooter spins up to what a hub shot needs from where
 	 * the robot is, so the shot after the path starts ready.
 	 *
 	 * <p>
 	 * The homing has to be here: an auto is one group and it holds the hood for its
-	 * whole life, so the hood default command that homes in teleop never runs in auto.
+	 * whole life, so the hood default command that homes in teleop never runs in
+	 * auto.
 	 *
 	 * @param path the path command to drive while intaking
 	 * @return the command
@@ -87,15 +90,18 @@ public final class AutoCommands {
 				Commands.parallel(
 						pivot.setPosition(PivotConstants.States.Open),
 						roller.setVoltage(RollerConstants.IntakingVoltage)),
-				homeHood())
-				// preSpin())
+				homeHood(),
+				preSpinAfterIntake())
 				.andThen(roller.setVoltage(RollerConstants.OffVoltage));
 	}
 
 	private Command homeHood() {
-		return Commands.either(Commands.none(), hood.HoodHoming(), hood::isHomed);
+		return Commands.either(hood.setPosition(Degree.of(1)), hood.HoodHoming(), hood::isHomed);
 	}
 
+	private Command preSpinAfterIntake() {
+		return Commands.waitUntil(() -> roller.getTarget() == 0.0).andThen(preSpin());
+	}
 
 	private Command preSpin() {
 		return shooter.trackVelocity(() -> RotationsPerSecond.of(LaunchConstants.DistanceToShooterForHub

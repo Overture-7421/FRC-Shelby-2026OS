@@ -118,7 +118,7 @@ public class RobotContainer implements OverContainer {
 		// the last part of the spin-up. Tracking the hub distance here instead cost
 		// twice the battery, Oct 31 logs. Not gated on the fuel sensors: they read
 		// empty most of the time and flip hundreds of times a session
-		shooter.setDefaultCommand(shooter.trackVelocity(() ->ShooterConstants.IdleSpeed));
+		shooter.setDefaultCommand(shooter.trackVelocity(() -> ShooterConstants.IdleSpeed));
 
 		hood.setDefaultCommand(
 				Commands.either(hood.holdPosition(HoodConstants.States.Close), hood.HoodHoming(), hood::isHomed));
@@ -189,7 +189,6 @@ public class RobotContainer implements OverContainer {
 		autoChooser.addOption("Follower Close left", AutoRoutines.FollowerClose(paths, autos, true));
 		autoChooser.addOption("Follower CloseTrench right", AutoRoutines.FollowerCloseTrench(paths, autos, false));
 		autoChooser.addOption("Follower CloseTrench left", AutoRoutines.FollowerCloseTrench(paths, autos, true));
-		
 
 		SmartDashboard.putData("Auto Chooser", autoChooser);
 	}

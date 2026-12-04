@@ -67,11 +67,6 @@
       }
     },
     {
-      "type": "event_trigger",
-      "t_ratio": 1.0,
-      "lib_key": "intakeOff"
-    },
-    {
       "type": "translation",
       "x_meters": 6.74122,
       "y_meters": 2.94276,
@@ -88,6 +83,11 @@
         "rotation_radians": -1.5708,
         "profiled_rotation": true
       }
+    },
+    {
+      "type": "event_trigger",
+      "t_ratio": 0.80541,
+      "lib_key": "intakeOff"
     },
     {
       "type": "rotation",

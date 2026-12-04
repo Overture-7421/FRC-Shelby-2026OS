@@ -7,8 +7,6 @@ import static edu.wpi.first.units.Units.RotationsPerSecond;
 
 import java.util.function.DoubleSupplier;
 
-import com.overture.lib.math.ChassisAccels;
-import com.overture.lib.math.TargetingWhileMoving;
 import com.overture.lib.subsystems.swerve.HeadingSpeedsHelper;
 import com.overture.lib.subsystems.swerve.SpeedsHelper;
 import com.overture.lib.utils.AllianceFlip;
@@ -51,9 +49,6 @@ public class VisionAlignCmd extends Command {
 
 	private final SpeedsHelper alignSpeedsHelper;
 	private double translationScalar = 1.0;
-
-	private final TargetingWhileMoving targetWhileMoving = new TargetingWhileMoving(
-			LaunchConstants.DistanceToTimeOfFlightForPass, 0.01);
 
 	private final PassTargetSwitcher passTargetSwitcher = new PassTargetSwitcher(
 			LaunchConstants.LeftPass, LaunchConstants.RightPass, LaunchConstants.PassOverlap);
@@ -126,25 +121,13 @@ public class VisionAlignCmd extends Command {
 			targetCoords = AllianceFlip.flip(targetCoords);
 		}
 
-		// Passes are thrown on the move, so they aim at where the target will seem
-		// to be once the fuel lands. The hub is shot at standing still
-		Translation2d movingGoalLocation = targetCoords;
-		if (launchMode == LaunchModes.PASS) {
-			targetWhileMoving.setTargetLocation(targetCoords);
-
-			ChassisSpeeds speed = ChassisSpeeds.fromRobotRelativeSpeeds(chassis.getCurrentSpeeds(),
-					chassisPose.getRotation());
-			ChassisAccels accel = ChassisAccels.fromRobotRelativeAccels(chassis.getCurrentAccels(),
-					chassisPose.getRotation());
-			movingGoalLocation = targetWhileMoving.getMovingTarget(chassisPose, speed, accel);
-		}
-
-		// The shooter is at the back of the robot
-		Rotation2d targetAngle = movingGoalLocation.minus(chassisPose.getTranslation()).getAngle()
+		// Hub shots and passes are both thrown standing still, aimed straight at the
+		// target. The shooter is at the back of the robot
+		Rotation2d targetAngle = targetCoords.minus(chassisPose.getTranslation()).getAngle()
 				.plus(LaunchConstants.ShooterSide);
 		headingSpeedsHelper.setTargetAngle(targetAngle);
 
-		double distanceToTarget = chassisPose.getTranslation().getDistance(movingGoalLocation);
+		double distanceToTarget = chassisPose.getTranslation().getDistance(targetCoords);
 		// SmartDashboard.putNumber("LaunchCommand/DistanceTarget", distanceToTarget);
 
 		double hoodAngle;
@@ -193,7 +176,7 @@ public class VisionAlignCmd extends Command {
 		// SmartDashboard.putNumber("LaunchCommand/ChassisError", chassisError);
 		// SmartDashboard.putBoolean("LaunchCommand/ShotConditions", shotConditions);
 		SmartDashboard.putBoolean("LaunchCommand/ReadyToLaunch", readyToLaunch);
-		// targetPublisher.set(movingGoalLocation);
+		// targetPublisher.set(targetCoords);
 	}
 
 	/**

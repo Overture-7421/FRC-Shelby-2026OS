@@ -29,9 +29,9 @@ public class RollerConstants {
 				.withCurrentLimits(
 						new CurrentLimitsConfigs()
 								.withStatorCurrentLimitEnable(true)
-								.withStatorCurrentLimit(100)
+								.withStatorCurrentLimit(120)
 								.withSupplyCurrentLimitEnable(true)
-								.withSupplyCurrentLimit(40))
+								.withSupplyCurrentLimit(60))
 				.withVoltage(
 						new VoltageConfigs()
 								.withPeakForwardVoltage(12)
