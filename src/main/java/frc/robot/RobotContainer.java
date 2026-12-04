@@ -4,26 +4,28 @@
 
 package frc.robot;
 
-import static edu.wpi.first.units.Units.RotationsPerSecond;
-import static edu.wpi.first.units.Units.Volts;
-
 import com.overture.lib.gamepads.OverXboxController;
-import com.overture.lib.robots.OverContainer;
-import com.overture.lib.subsystems.vision.AprilTags;
+import com.overture.lib.subsystems.vision.CameraConfig;
+import com.overture.lib.subsystems.vision.CameraKind;
 import com.overture.lib.subsystems.vision.LimelightHelpers;
+import com.overture.lib.subsystems.vision.LimelightModel;
+import com.overture.lib.subsystems.vision.OverVision;
 import com.overture.lib.utils.UtilityFunctions;
 
-import edu.wpi.first.apriltag.AprilTagFieldLayout;
-import edu.wpi.first.apriltag.AprilTagFields;
-import edu.wpi.first.math.geometry.Rotation3d;
-import edu.wpi.first.math.geometry.Transform3d;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
+import java.util.List;
+import org.wpilib.fields.Field;
+import org.wpilib.fields.Fields;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.util.Units;
+import org.wpilib.driverstation.MatchState;
+
+import com.overture.lib.utils.Logging;
+import org.wpilib.tunable.Selectable;
+import org.wpilib.tunable.TunableDouble;
+import org.wpilib.tunable.Tunables;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 
 import java.util.function.BooleanSupplier;
 import frc.robot.Subsystems.Chassis.BLinePaths;
@@ -38,14 +40,12 @@ import frc.robot.Subsystems.Intake.Rollers.RollerConstants;
 import frc.robot.Subsystems.Shooter.Shooter;
 import frc.robot.Subsystems.Shooter.ShooterConstants;
 import frc.robot.commands.DriveCommand;
-import frc.robot.commands.EmergencyCompress;
 import frc.robot.commands.LaunchCommand;
-import frc.robot.commands.LaunchConstants;
 import frc.robot.commands.LaunchModes;
 import frc.robot.commands.autos.AutoCommands;
 import frc.robot.commands.autos.AutoRoutines;
 
-public class RobotContainer implements OverContainer {
+public class RobotContainer {
 
 	// Subsystems
 	public final Chassis chassis = new Chassis();
@@ -57,15 +57,10 @@ public class RobotContainer implements OverContainer {
 
 	// Controllers. There is no operator controller, the driver does everything
 	private final OverXboxController driver = new OverXboxController(0, 0.20, 0.2);
-	// private final OverXboxController operator = new OverXboxController(1, 0.20,
-	// 0.2);
 
-	// Vision. One field layout shared by the four cameras, each one feeding the
-	// chassis pose estimator on its own
-	private final AprilTagFieldLayout tagLayout = AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltWelded);
+	// Vision: unified OverVision subsystem feeding SlipAwarePoseEstimator
+	private final Field tagLayout = Field.loadField(Fields.FRC_2026_REBUILT_WELDED);
 
-	private static final String camRightName = "camRight";
-	private static final String camLeftName = "camLeft";
 	private static final String limelightRightName = "limelight-right";
 	private static final String limelightLeftName = "limelight-left";
 
@@ -73,23 +68,17 @@ public class RobotContainer implements OverContainer {
 	private static final int redPipeline = 1;
 	private int limelightPipeline = -1;
 
-	// The PhotonVision cameras are not on the robot yet. Uncomment these two and
-	// the
-	// two photonSeesTag terms in isAnyTagVisible when they are mounted
-	// private final AprilTags camRight = new AprilTags(tagLayout, chassis,
-	// camRightConfig());
-	// private final AprilTags camLeft = new AprilTags(tagLayout, chassis,
-	// camLeftConfig());
-	private final AprilTags limelightRight = new AprilTags(tagLayout, chassis, limelightRightConfig());
-	private final AprilTags limelightLeft = new AprilTags(tagLayout, chassis, limelightLeftConfig());
+	@SuppressWarnings("unused")
+	private final OverVision vision = createVision();
 
 	// Autonomous
 	private final BLinePaths paths = new BLinePaths(chassis);
-	private final SendableChooser<Command> autoChooser = new SendableChooser<>();
+	private final Selectable<Command> autoChooser = new Selectable<>();
+	private final java.util.Map<String, Command> autoByName = new java.util.LinkedHashMap<>();
 
-	// Shooter trims typed on the dashboard, 1.0 means the table as it is
-	private static final String hubShooterMultiKey = "LaunchCommand/HubShooterMulti";
-	private static final String passShooterMultiKey = "LaunchCommand/PassShooterMulti";
+	// Shooter trims via WPILib 2027 Tunables, 1.0 means the table as it is
+	private final TunableDouble hubShooterMulti = Tunables.addDouble("/LaunchCommand/HubShooterMulti", 1.0);
+	private final TunableDouble passShooterMulti = Tunables.addDouble("/LaunchCommand/PassShooterMulti", 1.0);
 
 	// Whether the driver is holding one of the intake buttons
 	private final BooleanSupplier intakeInUse = driver.leftTrigger().or(driver.x());
@@ -99,18 +88,10 @@ public class RobotContainer implements OverContainer {
 			() -> getShooterMulti(LaunchModes.HUB));
 
 	public RobotContainer() {
-		// Only sets them if the dashboard does not already have them, so a trim
-		// survives a code restart
-		SmartDashboard.setDefaultNumber(hubShooterMultiKey, 1.0);
-		SmartDashboard.setDefaultNumber(passShooterMultiKey, 1.0);
-
 		configDriverBindings();
-		// configOperatorBindings();
-		// configCharacterizationBindings();
 		configureAutos();
 	}
 
-	@Override
 	public void configDriverBindings() {
 		chassis.setDefaultCommand(new DriveCommand(chassis, driver));
 
@@ -127,9 +108,7 @@ public class RobotContainer implements OverContainer {
 
 		indexer.setDefaultCommand(indexer.preloadShooter());
 
-		driver.back().onTrue(Commands.runOnce(() -> {
-			chassis.resetHeading(UtilityFunctions.isRedAlliance() ? 180.0 : 0.0);
-		}));
+		driver.view().onTrue(chassis.resetHeadingCommand());
 
 		driver.leftTrigger().whileTrue(Commands.parallel(
 				pivot.setPosition(PivotConstants.States.Open),
@@ -143,58 +122,44 @@ public class RobotContainer implements OverContainer {
 				pivot.setPosition(PivotConstants.States.Open),
 				roller.setVoltage(RollerConstants.OffVoltage)));
 
-		driver.start().onTrue(hood.HoodHoming());
+		driver.menu().onTrue(hood.HoodHoming());
 
 		driver.rightTrigger().whileTrue(new LaunchCommand(shooter, hood, chassis, indexer, pivot, roller,
 				LaunchModes.HUB, () -> getShooterMulti(LaunchModes.HUB), intakeInUse));
 		driver.leftBumper().whileTrue(new LaunchCommand(shooter, hood, chassis, indexer, pivot, roller,
 				LaunchModes.PASS, () -> getShooterMulti(LaunchModes.PASS), intakeInUse));
-
+		driver.rightBumper().onTrue(chassis.dodge(driver.rightBumper(), driver));
 	}
 
-	@Override
-	public void configOperatorBindings() {
-		// operator.x().whileTrue(new EmergencyCompress(pivot, roller));
-		// operator.y().onTrue(hood.HoodHoming());
-		// operator.povUp().onTrue(hood.AddOffset(1));
-		// operator.povDown().onTrue(hood.AddOffset(-1));
-		// operator.povRight().onTrue(shooter.AddOffset(1));
-		// operator.povLeft().onTrue(shooter.AddOffset(-1));
-		// operator.a().whileTrue(indexer.setVoltage(Volts.of(0.0)));
-		// operator.b().whileTrue(shooter.setVoltage(Volts.of(0.0)));
-
-	}
-
-	@Override
-	public void configCharacterizationBindings() {
-		// No tuning controller
+	private void addAuto(String name, Command cmd) {
+		autoChooser.add(name, cmd);
+		autoByName.put(name, cmd);
 	}
 
 	private void configureAutos() {
-		autoChooser.setDefaultOption("None", Commands.none());
+		Command none = Commands.none();
+		autoChooser.addDefault("None", none);
+		autoByName.put("None", none);
 
-		// Each entry is a path file in deploy/autos/paths. The first path of an auto
-		// resets the pose to its start, later ones follow from wherever the robot is
+		addAuto("Double pass right", AutoRoutines.DoublePass(paths, autos, false));
+		addAuto("Double pass left", AutoRoutines.DoublePass(paths, autos, true));
+		addAuto("Alternate double pass right", AutoRoutines.AlternateDoublePass(paths, autos, false));
+		addAuto("Alternate double pass left", AutoRoutines.AlternateDoublePass(paths, autos, true));
+		addAuto("Follower Extended right", AutoRoutines.FollowerExtended(paths, autos, false));
+		addAuto("Follower Extended left", AutoRoutines.FollowerExtended(paths, autos, true));
+		addAuto("Follower Close right", AutoRoutines.FollowerClose(paths, autos, false));
+		addAuto("Follower Close left", AutoRoutines.FollowerClose(paths, autos, true));
+		addAuto("Follower CloseTrench right", AutoRoutines.FollowerCloseTrench(paths, autos, false));
+		addAuto("Follower CloseTrench left", AutoRoutines.FollowerCloseTrench(paths, autos, true));
 
-		// Autos are drawn once on the right side of the blue field. Mirrored runs the
-		// same
-		// file on the left, red is flipped automatically on top of that
-		autoChooser.addOption("Double pass right", AutoRoutines.DoublePass(paths, autos, false));
-		autoChooser.addOption("Double pass left", AutoRoutines.DoublePass(paths, autos, true));
-		autoChooser.addOption("Alternate double pass right", AutoRoutines.AlternateDoublePass(paths, autos, false));
-		autoChooser.addOption("Alternate double pass left", AutoRoutines.AlternateDoublePass(paths, autos, true));
-		autoChooser.addOption("Follower Extended right", AutoRoutines.FollowerExtended(paths, autos, false));
-		autoChooser.addOption("Follower Extended left", AutoRoutines.FollowerExtended(paths, autos, true));
-		autoChooser.addOption("Follower Close right", AutoRoutines.FollowerClose(paths, autos, false));
-		autoChooser.addOption("Follower Close left", AutoRoutines.FollowerClose(paths, autos, true));
-		autoChooser.addOption("Follower CloseTrench right", AutoRoutines.FollowerCloseTrench(paths, autos, false));
-		autoChooser.addOption("Follower CloseTrench left", AutoRoutines.FollowerCloseTrench(paths, autos, true));
-		
-
-		SmartDashboard.putData("Auto Chooser", autoChooser);
+		Tunables.publish("/AutoChooser", autoChooser);
 	}
 
 	public Command getAutonomousCommand() {
+		String envAuto = System.getenv("SHELBY_AUTO");
+		if (envAuto != null && autoByName.containsKey(envAuto)) {
+			return autoByName.get(envAuto);
+		}
 		return autoChooser.getSelected();
 	}
 
@@ -203,19 +168,16 @@ public class RobotContainer implements OverContainer {
 		return pivot.setPosition(PivotConstants.States.Open);
 	}
 
-	@Override
 	public void updateTelemetry() {
-		chassis.shuffleboardPeriodic();
 		hood.updateTelemetry();
 		pivot.updateTelemetry();
-		roller.updateTelemetry();
 		indexer.updateTelemetry();
 		shooter.updateTelemetry();
 
 		driver.updateTelemetry();
 
-		SmartDashboard.putNumber("MatchTime", DriverStation.getMatchTime());
-		SmartDashboard.putBoolean("Vision/AnyTagVisible", isAnyTagVisible());
+		Logging.logDouble("/Match/Time", MatchState.getMatchTime(), "s", Logging.Destination.DASHBOARD_ONLY);
+		Logging.logBoolean("/Vision/AnyTagVisible", isAnyTagVisible(), Logging.Destination.DASHBOARD_ONLY);
 
 		updateLimelightPipelines();
 	}
@@ -223,13 +185,9 @@ public class RobotContainer implements OverContainer {
 	// Read fresh every time so a trim typed mid-match takes effect on the next loop
 	private double getShooterMulti(LaunchModes launchMode) {
 		if (launchMode == LaunchModes.PASS) {
-			return SmartDashboard.getNumber(passShooterMultiKey, 1.0);
+			return passShooterMulti.get();
 		}
-		return SmartDashboard.getNumber(hubShooterMultiKey, 1.0);
-	}
-
-	private double getHubDistance() {
-		return chassis.getEstimatedPose().getTranslation().getDistance(LaunchConstants.getHubPose());
+		return hubShooterMulti.get();
 	}
 
 	// Switches both Limelights to the alliance pipeline, once per change
@@ -242,65 +200,25 @@ public class RobotContainer implements OverContainer {
 		}
 	}
 
-	// A tag in front of any of the four cameras counts
+	// Whether either Limelight sees a tag
 	public boolean isAnyTagVisible() {
 		return LimelightHelpers.getTV(limelightRightName) || LimelightHelpers.getTV(limelightLeftName);
-		// || photonSeesTag(camRightName) || photonSeesTag(camLeftName);
 	}
 
-	// PhotonVision publishes whether each of its cameras has a target
-	private static boolean photonSeesTag(String cameraName) {
-		return NetworkTableInstance.getDefault().getTable("photonvision").getSubTable(cameraName)
-				.getEntry("hasTarget").getBoolean(false);
-	}
-
-	private static AprilTags.Config camRightConfig() {
-		AprilTags.Config config = new AprilTags.Config();
-		config.backend = AprilTags.VisionBackend.PhotonVision;
-		config.cameraName = camRightName;
-		config.cameraToRobotSupplier = () -> new Transform3d(
-				Units.inchesToMeters(-5.973731), Units.inchesToMeters(-13.455644), Units.inchesToMeters(10.624462),
-				new Rotation3d(Units.degreesToRadians(-90.0), Units.degreesToRadians(0.0),
-						Units.degreesToRadians(-10)));
-		return config;
-	}
-
-	private static AprilTags.Config camLeftConfig() {
-		AprilTags.Config config = new AprilTags.Config();
-		config.backend = AprilTags.VisionBackend.PhotonVision;
-		config.cameraName = camLeftName;
-		config.cameraToRobotSupplier = () -> new Transform3d(
-				Units.inchesToMeters(-5.973731), Units.inchesToMeters(13.455644), Units.inchesToMeters(10.624462),
-				new Rotation3d(Units.degreesToRadians(90.0), Units.degreesToRadians(0.0),
-						Units.degreesToRadians(-10)));
-		return config;
-	}
-
-	private static AprilTags.Config limelightLeftConfig() {
-		AprilTags.Config config = new AprilTags.Config();
-		config.backend = AprilTags.VisionBackend.Limelight;
-		config.cameraName = limelightLeftName;
-		config.limelightMode = AprilTags.LimelightMode.MegaTag2;
-		config.multiTagStdDevs = new double[] { 0.5, 0.5, 0.5 };
-		config.yawCorrectionThreshold = 10.0;
-		config.cameraToRobotSupplier = () -> new Transform3d(
-				Units.inchesToMeters(-13.659907), Units.inchesToMeters(1.7318223), Units.inchesToMeters(14.785706),
-				new Rotation3d(Units.degreesToRadians(0.0), Units.degreesToRadians(-15.0),
-						Units.degreesToRadians(180.0)));
-		return config;
-	}
-
-	private static AprilTags.Config limelightRightConfig() {
-		AprilTags.Config config = new AprilTags.Config();
-		config.backend = AprilTags.VisionBackend.Limelight;
-		config.cameraName = limelightRightName;
-		config.limelightMode = AprilTags.LimelightMode.MegaTag2;
-		config.multiTagStdDevs = new double[] { 0.5, 0.5, 0.5 };
-		config.yawCorrectionThreshold = 10.0;
-		config.cameraToRobotSupplier = () -> new Transform3d(
-				Units.inchesToMeters(-13.463993), Units.inchesToMeters(-1.732177), Units.inchesToMeters(14.999332),
-				new Rotation3d(Units.degreesToRadians(0.0), Units.degreesToRadians(-30.0),
-						Units.degreesToRadians(180.0)));
-		return config;
+	private OverVision createVision() {
+		OverVision.Defaults defaults = new OverVision.Defaults();
+		defaults.yawCorrectionThresholdDegrees = 10.0;
+		List<CameraConfig> cameras = List.of(
+				new CameraConfig(limelightLeftName, CameraKind.LIMELIGHT,
+						new Transform3d(
+								Units.inchesToMeters(-13.659907), Units.inchesToMeters(1.7318223), Units.inchesToMeters(14.785706),
+								new Rotation3d(0.0, Units.degreesToRadians(-15.0), Math.PI)))
+						.withLimelightModel(LimelightModel.LL4),
+				new CameraConfig(limelightRightName, CameraKind.LIMELIGHT,
+						new Transform3d(
+								Units.inchesToMeters(-13.463993), Units.inchesToMeters(-1.732177), Units.inchesToMeters(14.999332),
+								new Rotation3d(0.0, Units.degreesToRadians(-30.0), Math.PI)))
+						.withLimelightModel(LimelightModel.LL4));
+		return new OverVision(tagLayout, chassis, defaults, cameras);
 	}
 }

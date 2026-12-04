@@ -1,17 +1,17 @@
 package frc.robot.Subsystems.Indexer;
 
-import static edu.wpi.first.units.Units.Volts;
+import static org.wpilib.units.Units.Volts;
 
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.overture.lib.motorcontrollers.OverTalonFX;
 import com.ctre.phoenix6.hardware.CANrange;
-import edu.wpi.first.units.measure.Voltage;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.wpilib.units.measure.Voltage;
+import com.overture.lib.utils.Logging;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants;
-import edu.wpi.first.math.filter.Debouncer;
-import edu.wpi.first.math.filter.Debouncer.DebounceType;
+import org.wpilib.math.filter.Debouncer;
+import org.wpilib.math.filter.Debouncer.DebounceType;
 
 
 public class Indexer extends SubsystemBase{
@@ -42,7 +42,7 @@ public class Indexer extends SubsystemBase{
 
         shooterCanRange = new CANrange(IndexerConstants.shooterCanRangeId, Constants.RobotConstants.rio);
         hopperCanRange = new CANrange(IndexerConstants.hopperCanRangeId, Constants.RobotConstants.rio);
-		debouncer = new Debouncer(IndexerConstants.fuelDebouncingTime, DebounceType.kRising);
+		debouncer = new Debouncer(IndexerConstants.fuelDebouncingTime, DebounceType.RISING);
         
         indexerMotor2.setFollow(IndexerConstants.leaderCanId, true);
         indexerMotor3.setFollow(IndexerConstants.leaderCanId, true);
@@ -87,14 +87,8 @@ public class Indexer extends SubsystemBase{
 	}
 
 	public void updateTelemetry() {
-		// SmartDashboard.putNumber("Subsystems/Indexer/Voltage", getVoltage());
-		// SmartDashboard.putNumber("Subsystems/Indexer/Target", getTarget());
-		SmartDashboard.putBoolean("Subsystems/Indexer/HopperFull", isHopperFull());
-		SmartDashboard.putBoolean("Subsystems/Indexer/ShooterFull", isShooterFull());
-		// SmartDashboard.putNumber("Subsystems/Indexer/HopperDistance", hopperCanRange.getDistance().getValueAsDouble());
-		// SmartDashboard.putNumber("Subsystems/Indexer/ShooterDistance", shooterCanRange.getDistance().getValueAsDouble());
-		// SmartDashboard.putNumber("Subsystems/Indexer/HopperSignalStrength", hopperCanRange.getSignalStrength().getValueAsDouble());
-		// SmartDashboard.putNumber("Subsystems/Indexer/ShooterSignalStrength", shooterCanRange.getSignalStrength().getValueAsDouble());
+		Logging.logBoolean("/Subsystems/Indexer/HopperFull", isHopperFull(), Logging.Destination.LOG_ONLY);
+		Logging.logBoolean("/Subsystems/Indexer/ShooterFull", isShooterFull(), Logging.Destination.LOG_ONLY);
 	}
 
 	private boolean isFuelInHopper(){
