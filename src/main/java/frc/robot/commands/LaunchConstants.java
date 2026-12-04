@@ -7,10 +7,8 @@ import static edu.wpi.first.units.Units.MetersPerSecond;
 import com.overture.lib.math.InterpolatingTable;
 import com.overture.lib.utils.AllianceFlip;
 
-import edu.wpi.first.math.controller.ProfiledPIDController;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.units.measure.Angle;
 import edu.wpi.first.units.measure.Distance;
 import edu.wpi.first.units.measure.LinearVelocity;
@@ -101,17 +99,6 @@ public final class LaunchConstants {
 	// The shooter is at the back of the robot, the intake is the front (+x). Aiming
 	// means pointing the back at the target, so the heading target gets this added
 	public static final Rotation2d ShooterSide = Rotation2d.fromDegrees(180.0);
-
-	// The heading controller that turns the robot at the target. Tuned on the robot
-	public static final double HeadingKP = 6.0;
-	public static final double HeadingKD = 0.6;
-	public static final double HeadingMaxVelocity = 9.0; // rad/s
-	public static final double HeadingMaxAcceleration = 12.0; // rad/s^2
-
-	public static ProfiledPIDController newHeadingController() {
-		return new ProfiledPIDController(HeadingKP, 0.0, HeadingKD,
-				new TrapezoidProfile.Constraints(HeadingMaxVelocity, HeadingMaxAcceleration));
-	}
 
 	public static Translation2d getHubPose() {
 		return AllianceFlip.flipIfRed(HubPose);

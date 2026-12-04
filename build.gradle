@@ -50,6 +50,22 @@ wpi.java.debugJni = false
 // Set this to true to enable desktop support.
 def includeDesktopSupport = true
 
+repositories {
+    mavenLocal()
+}
+
+gradle.projectsEvaluated {
+    def ml = repositories.findByName('MavenLocal')
+    if (ml != null) {
+        repositories.remove(ml)
+        repositories.addFirst(ml)
+    }
+}
+
+configurations.configureEach {
+    resolutionStrategy.cacheChangingModulesFor 0, 'seconds'
+}
+
 // Defining my dependencies. In this case, WPILib (+ friends), and vendor libraries.
 // Also defines JUnit 5.
 dependencies {
