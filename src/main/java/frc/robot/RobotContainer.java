@@ -4,6 +4,7 @@
 
 package frc.robot;
 
+import com.overture.lib.energy.EnergyBudget;
 import com.overture.lib.gamepads.OverXboxController;
 import com.overture.lib.subsystems.vision.CameraConfig;
 import com.overture.lib.subsystems.vision.LimelightModel;
@@ -13,6 +14,9 @@ import java.util.List;
 import java.util.function.Supplier;
 import org.wpilib.fields.Field;
 import org.wpilib.fields.Fields;
+import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.hardware.power.PowerDistribution;
+import org.wpilib.hardware.power.PowerDistribution.ModuleType;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Rotation3d;
@@ -49,12 +53,13 @@ import frc.robot.commands.autos.AutoRoutines;
 public class RobotContainer {
 
 	// Subsystems
-	public final Chassis chassis = new Chassis();
+	private final PowerDistribution pdh = new PowerDistribution(CANPort.CAN_S0, 1, ModuleType.REV);
 	protected Hood hood = new Hood();
 	protected Pivot pivot = new Pivot();
 	protected Roller roller = new Roller();
 	protected Indexer indexer = new Indexer();
 	protected Shooter shooter = new Shooter();
+	public final Chassis chassis = new Chassis(pdh, pivot::getPosition);
 
 	// Controllers. There is no operator controller, the driver does everything
 	private final OverXboxController driver = new OverXboxController(0, 0.20, 0.2);
@@ -88,8 +93,20 @@ public class RobotContainer {
 			() -> getShooterMulti(LaunchModes.HUB));
 
 	public RobotContainer() {
+		registerEnergyConsumers();
 		configDriverBindings();
 		configureAutos();
+	}
+
+	/** Registers priority-tiered mechanism consumers with the chassis's whole-robot {@link EnergyBudget}. */
+	private void registerEnergyConsumers() {
+		EnergyBudget budget = chassis.getEnergyBudget();
+		budget.registerConsumer(
+				"Shooter", EnergyBudget.kPriorityCritical, 60.0, 140.0, shooter::setSupplyCurrentLimitAmps);
+		budget.registerConsumer(
+				"Indexer", EnergyBudget.kPriorityAuxiliary, 40.0, 160.0, indexer::setSupplyCurrentLimitAmps);
+		budget.registerConsumer(
+				"Rollers", EnergyBudget.kPriorityDrivetrain + 5, 20.0, 80.0, roller::setSupplyCurrentLimitAmps);
 	}
 
 	public void configDriverBindings() {

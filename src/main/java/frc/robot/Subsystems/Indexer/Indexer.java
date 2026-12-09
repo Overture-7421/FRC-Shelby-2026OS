@@ -10,6 +10,7 @@ import com.overture.lib.utils.Logging;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants;
+import frc.robot.Subsystems.MechanismCurrentLimiter;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.filter.Debouncer.DebounceType;
 
@@ -20,6 +21,7 @@ public class Indexer extends SubsystemBase{
     protected OverTalonFX indexerMotor2;
     protected OverTalonFX indexerMotor3;
     protected OverTalonFX indexerMotor4;
+    private final MechanismCurrentLimiter currentLimiter;
 
     protected CANrange shooterCanRange;
     protected CANrange hopperCanRange;
@@ -47,7 +49,19 @@ public class Indexer extends SubsystemBase{
         indexerMotor2.setFollow(IndexerConstants.leaderCanId, true);
         indexerMotor3.setFollow(IndexerConstants.leaderCanId, true);
         indexerMotor4.setFollow(IndexerConstants.leaderCanId, false);
+        currentLimiter = new MechanismCurrentLimiter(
+                IndexerConstants.motorConfig().CurrentLimits, 10.0, 40.0,
+                indexerMotorLead, indexerMotor2, indexerMotor3, indexerMotor4);
     }
+
+	/**
+	 * Asynchronously updates the 4-motor indexer supply-current cap for {@code EnergyBudget}.
+	 *
+	 * @param totalSubsystemAmps total supply current allowance for all 4 indexer motors, in amps
+	 */
+	public void setSupplyCurrentLimitAmps(double totalSubsystemAmps) {
+		currentLimiter.applyTotalLimitAmps(totalSubsystemAmps);
+	}
 
 	public Command setVoltage(Voltage volts) {
 		return runOnce(() -> {

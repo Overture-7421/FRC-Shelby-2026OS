@@ -15,12 +15,14 @@ import com.overture.lib.utils.Logging;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants;
+import frc.robot.Subsystems.MechanismCurrentLimiter;
 
 public class Shooter extends SubsystemBase {
 	protected OverTalonFX shooterMotorLead;
 	protected OverTalonFX shooterMotor2;
 	protected OverTalonFX shooterMotor3;
 	protected OverTalonFX shooterMotor4;
+	private final MechanismCurrentLimiter currentLimiter;
 
 	private AngularVelocity target = RotationsPerSecond.of(0.0);
 
@@ -47,7 +49,18 @@ public class Shooter extends SubsystemBase {
 		shooterMotor2.setFollow(ShooterConstants.leaderCanId, false);
 		shooterMotor3.setFollow(ShooterConstants.leaderCanId, true);
 		shooterMotor4.setFollow(ShooterConstants.leaderCanId, true);
+		currentLimiter = new MechanismCurrentLimiter(
+				ShooterConstants.motorConfig().CurrentLimits, 15.0, 35.0,
+				shooterMotorLead, shooterMotor2, shooterMotor3, shooterMotor4);
+	}
 
+	/**
+	 * Asynchronously updates the 4-motor shooter supply-current cap for {@code EnergyBudget}.
+	 *
+	 * @param totalSubsystemAmps total supply current allowance for all 4 shooter motors, in amps
+	 */
+	public void setSupplyCurrentLimitAmps(double totalSubsystemAmps) {
+		currentLimiter.applyTotalLimitAmps(totalSubsystemAmps);
 	}
 
 	public Command setVoltage(Voltage volts) {
