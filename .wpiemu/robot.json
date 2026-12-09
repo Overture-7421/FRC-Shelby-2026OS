@@ -85,7 +85,8 @@
           "freeSpeedRadPerSec": 771.5751557216531
         },
         "steerGearRatio": 26.090908,
-        "steerInertiaKgM2": 0.004
+        "steerInertiaKgM2": 0.004,
+        "couplingGearRatio": 4.5
       },
       {
         "name": "fr",
@@ -129,7 +130,8 @@
           "freeSpeedRadPerSec": 771.5751557216531
         },
         "steerGearRatio": 26.090908,
-        "steerInertiaKgM2": 0.004
+        "steerInertiaKgM2": 0.004,
+        "couplingGearRatio": 4.5
       },
       {
         "name": "bl",
@@ -173,7 +175,8 @@
           "freeSpeedRadPerSec": 771.5751557216531
         },
         "steerGearRatio": 26.090908,
-        "steerInertiaKgM2": 0.004
+        "steerInertiaKgM2": 0.004,
+        "couplingGearRatio": 4.5
       },
       {
         "name": "br",
@@ -217,7 +220,8 @@
           "freeSpeedRadPerSec": 771.5751557216531
         },
         "steerGearRatio": 26.090908,
-        "steerInertiaKgM2": 0.004
+        "steerInertiaKgM2": 0.004,
+        "couplingGearRatio": 4.5
       }
     ],
     "mappings": [
@@ -398,7 +402,7 @@
         "comFraction": 0.0,
         "viscousFrictionNmS": 0.001,
         "coulombFrictionNm": 0.0,
-        "limitMargin": 1E-06,
+        "limitMargin": 1e-06,
         "limitPressedValue": true,
         "sensorRatio": 1.0,
         "sensorInverted": false,
@@ -490,7 +494,7 @@
         "comFraction": 0.5,
         "viscousFrictionNmS": 0.05,
         "coulombFrictionNm": 0.02,
-        "limitMargin": 1E-06,
+        "limitMargin": 1e-06,
         "limitPressedValue": true,
         "sensorRatio": 1.0,
         "sensorInverted": false,
@@ -565,7 +569,7 @@
         "minPosition": 0.0,
         "maxPosition": 0.0,
         "startPosition": 0.0,
-        "limitMargin": 1E-06,
+        "limitMargin": 1e-06,
         "limitPressedValue": true,
         "sensorRatio": 1.0,
         "sensorInverted": false,
@@ -640,7 +644,7 @@
         "minPosition": 0.0,
         "maxPosition": 0.0,
         "startPosition": 0.0,
-        "limitMargin": 1E-06,
+        "limitMargin": 1e-06,
         "limitPressedValue": true,
         "sensorRatio": 1.0,
         "sensorInverted": false,
@@ -738,7 +742,7 @@
         "minPosition": 0.0,
         "maxPosition": 0.0,
         "startPosition": 0.0,
-        "limitMargin": 1E-06,
+        "limitMargin": 1e-06,
         "limitPressedValue": true,
         "sensorRatio": 1.0,
         "sensorInverted": false,
@@ -878,7 +882,7 @@
           "x": -0.0,
           "y": 0.0,
           "z": 1.0,
-          "w": -4.371139E-08
+          "w": -4.371139e-08
         }
       },
       "sizeM": {
@@ -948,9 +952,9 @@
         },
         "rotation": {
           "x": 0.1305262,
-          "y": 5.7054814E-09,
+          "y": 5.7054814e-09,
           "z": 0.9914449,
-          "w": -4.3337433E-08
+          "w": -4.3337433e-08
         }
       },
       "hFovDeg": 75.0,
@@ -981,9 +985,9 @@
         },
         "rotation": {
           "x": 0.25881904,
-          "y": 1.131334E-08,
+          "y": 1.131334e-08,
           "z": 0.9659258,
-          "w": -4.222196E-08
+          "w": -4.222196e-08
         }
       },
       "hFovDeg": 75.0,
