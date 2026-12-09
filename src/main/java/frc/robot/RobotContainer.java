@@ -10,8 +10,11 @@ import com.overture.lib.subsystems.vision.LimelightModel;
 import com.overture.lib.subsystems.vision.OverVision;
 
 import java.util.List;
+import java.util.function.Supplier;
 import org.wpilib.fields.Field;
 import org.wpilib.fields.Fields;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.util.Units;
@@ -71,6 +74,7 @@ public class RobotContainer {
 	private final BLinePaths paths = new BLinePaths(chassis);
 	private final Selectable<Command> autoChooser = new Selectable<>();
 	private final java.util.Map<String, Command> autoByName = new java.util.LinkedHashMap<>();
+	private final java.util.Map<Command, Supplier<Pose2d>> autoStartPoses = new java.util.IdentityHashMap<>();
 
 	// Shooter trims via WPILib 2027 Tunables, 1.0 means the table as it is
 	private final TunableDouble hubShooterMulti = Tunables.addDouble("/LaunchCommand/HubShooterMulti", 1.0);
@@ -128,28 +132,50 @@ public class RobotContainer {
 		driver.rightBumper().onTrue(chassis.dodge(driver.rightBumper(), driver));
 	}
 
-	private void addAuto(String name, Command cmd) {
+	private void addAuto(String name, Command cmd, Supplier<Pose2d> startPose) {
 		autoChooser.add(name, cmd);
 		autoByName.put(name, cmd);
+		if (startPose != null) {
+			autoStartPoses.put(cmd, startPose);
+		}
 	}
 
+	/** Configures autonomous routines and registers the disabled starting-line pose alert. */
 	private void configureAutos() {
 		Command none = Commands.none();
 		autoChooser.addDefault("None", none);
 		autoByName.put("None", none);
 
-		addAuto("Double pass right", AutoRoutines.DoublePass(paths, autos, false));
-		addAuto("Double pass left", AutoRoutines.DoublePass(paths, autos, true));
-		addAuto("Alternate double pass right", AutoRoutines.AlternateDoublePass(paths, autos, false));
-		addAuto("Alternate double pass left", AutoRoutines.AlternateDoublePass(paths, autos, true));
-		addAuto("Follower Extended right", AutoRoutines.FollowerExtended(paths, autos, false));
-		addAuto("Follower Extended left", AutoRoutines.FollowerExtended(paths, autos, true));
-		addAuto("Follower Close right", AutoRoutines.FollowerClose(paths, autos, false));
-		addAuto("Follower Close left", AutoRoutines.FollowerClose(paths, autos, true));
-		addAuto("Follower CloseTrench right", AutoRoutines.FollowerCloseTrench(paths, autos, false));
-		addAuto("Follower CloseTrench left", AutoRoutines.FollowerCloseTrench(paths, autos, true));
+		addAuto("Double pass right", AutoRoutines.DoublePass(paths, autos, false),
+				() -> paths.getStartPose("firstpass", false));
+		addAuto("Double pass left", AutoRoutines.DoublePass(paths, autos, true),
+				() -> paths.getStartPose("firstpass", true));
+		addAuto("Alternate double pass right", AutoRoutines.AlternateDoublePass(paths, autos, false),
+				() -> paths.getStartPose("firstpass", false));
+		addAuto("Alternate double pass left", AutoRoutines.AlternateDoublePass(paths, autos, true),
+				() -> paths.getStartPose("firstpass", true));
+		addAuto("Follower Extended right", AutoRoutines.FollowerExtended(paths, autos, false),
+				() -> paths.getStartPose("FollowerExtended", false));
+		addAuto("Follower Extended left", AutoRoutines.FollowerExtended(paths, autos, true),
+				() -> paths.getStartPose("FollowerExtended", true));
+		addAuto("Follower Close right", AutoRoutines.FollowerClose(paths, autos, false),
+				() -> paths.getStartPose("FollowerClose", false));
+		addAuto("Follower Close left", AutoRoutines.FollowerClose(paths, autos, true),
+				() -> paths.getStartPose("FollowerClose", true));
+		addAuto("Follower CloseTrench right", AutoRoutines.FollowerCloseTrench(paths, autos, false),
+				() -> paths.getStartPose("FollowerCloseTrench", false));
+		addAuto("Follower CloseTrench left", AutoRoutines.FollowerCloseTrench(paths, autos, true),
+				() -> paths.getStartPose("FollowerCloseTrench", true));
 
 		Tunables.publish("/AutoChooser", autoChooser);
+		chassis.startPoseAlert(this::getSelectedAutoStartPose, 0.25, Rotation2d.fromDegrees(10.0));
+	}
+
+	/** Returns the expected starting pose of the currently selected auto, or {@code null} for None. */
+	private Pose2d getSelectedAutoStartPose() {
+		Command selected = getAutonomousCommand();
+		Supplier<Pose2d> supplier = selected != null ? autoStartPoses.get(selected) : null;
+		return supplier != null ? supplier.get() : null;
 	}
 
 	public Command getAutonomousCommand() {

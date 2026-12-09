@@ -7,7 +7,9 @@ package frc.robot.Subsystems.Chassis;
 import bline.commands.FollowPathV2;
 import bline.following.DriveType;
 import bline.path.Path;
+import com.overture.lib.utils.AllianceFlip;
 import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 
@@ -58,6 +60,20 @@ public final class BLinePaths {
 
 	public Command resetAndFollow(String pathName, boolean mirrored) {
 		return build(pathName, mirrored, true);
+	}
+
+	/**
+	 * Returns the expected field-relative starting pose for {@code pathName}, mirrored and
+	 * alliance-flipped to match the active match alliance.
+	 *
+	 * @param pathName deployed BLine path asset name
+	 * @param mirrored {@code true} for the left-side mirrored path variant
+	 * @return expected starting pose in field coordinates
+	 */
+	public Pose2d getStartPose(String pathName, boolean mirrored) {
+		Pose2d bluePose = load(pathName).getStartPose();
+		Pose2d sidePose = mirrored ? AllianceFlip.mirrorLeftRight(bluePose) : bluePose;
+		return AllianceFlip.flipIfRed(sidePose);
 	}
 
 	private Command build(String pathName, boolean mirrored, boolean resetPose) {
