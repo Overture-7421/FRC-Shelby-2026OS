@@ -10,17 +10,18 @@ import frc.robot.Subsystems.Intake.Pivot.Pivot;
 import frc.robot.Subsystems.Intake.Pivot.PivotConstants;
 import frc.robot.Subsystems.Intake.Rollers.Roller;
 import frc.robot.Subsystems.Intake.Rollers.RollerConstants;
+import frc.robot.Subsystems.Superstructure.Superstructure;
 
 /**
  * Feeds the shooter, but only while the shot is ready. A moment after it starts
- * feeding it also closes the intake, which squeezes the fuel in the hopper
- * towards the shooter. Whenever the shot stops being ready the indexer goes
- * back to preloading and the intake opens again.
+ * feeding it also requests hopper compression through {@link Superstructure} (or
+ * directly on pivot/roller when constructed without a coordinator in auto).
  */
 public class EjectCommand extends Command {
 	private final Indexer indexer;
 	private final Pivot pivot;
 	private final Roller roller;
+	private final Superstructure superstructure;
 
 	private final BooleanSupplier readyToEject;
 	private final BooleanSupplier intakeInUse;
@@ -30,31 +31,48 @@ public class EjectCommand extends Command {
 	private boolean compressing = false;
 
 	/**
-	 * Builds the eject command.
+	 * Builds the eject command operating directly on pivot and roller (used in autonomous).
 	 *
 	 * @param indexer      the indexer
 	 * @param pivot        the intake pivot
 	 * @param roller       the intake rollers
 	 * @param readyToEject whether the shot is ready, VisionAlignCmd knows
-	 * @param intakeInUse  whether the driver is holding one of the intake buttons.
-	 *                     While true this command leaves the intake alone
+	 * @param intakeInUse  whether the driver is holding one of the intake buttons
 	 */
 	public EjectCommand(Indexer indexer, Pivot pivot, Roller roller, BooleanSupplier readyToEject,
 			BooleanSupplier intakeInUse) {
+		this(indexer, pivot, roller, null, readyToEject, intakeInUse);
+	}
+
+	/**
+	 * Builds the eject command coordinating hopper compression through {@link Superstructure} so
+	 * releasing driver buttons never fights active shot compression.
+	 *
+	 * @param indexer        the indexer
+	 * @param pivot          the intake pivot
+	 * @param roller         the intake rollers
+	 * @param superstructure optional superstructure coordinator (nullable for autonomous)
+	 * @param readyToEject   whether the shot is ready
+	 * @param intakeInUse    whether the driver is holding an intake button
+	 */
+	public EjectCommand(Indexer indexer, Pivot pivot, Roller roller, Superstructure superstructure,
+			BooleanSupplier readyToEject, BooleanSupplier intakeInUse) {
 		this.indexer = indexer;
 		this.pivot = pivot;
 		this.roller = roller;
+		this.superstructure = superstructure;
 		this.readyToEject = readyToEject;
 		this.intakeInUse = intakeInUse;
 
-		// The intake gets moved without being a requirement. That is what lets the
-		// driver keep intaking while shooting
 		addRequirements(indexer);
 	}
 
 	@Override
 	public void initialize() {
 		compressing = false;
+		if (superstructure != null) {
+			superstructure.setLaunchCompressionRequested(false);
+		}
 		shootingTimer.stop();
 		shootingTimer.reset();
 	}
@@ -63,13 +81,15 @@ public class EjectCommand extends Command {
 	public void execute() {
 		if (readyToEject.getAsBoolean()) {
 			indexer.setTarget(IndexerConstants.shootVoltage);
-
-			// Starts counting on the first loop the shot is fed, does nothing after
 			shootingTimer.start();
 
-			if (shootingTimer.hasElapsed(0.5) && !intakeInUse.getAsBoolean()) {
-				pivot.setMotorSlow(PivotConstants.States.Closed);
-				roller.setTarget(RollerConstants.CompressingVoltage);
+			if (shootingTimer.hasElapsed(0.5)) {
+				if (superstructure != null) {
+					superstructure.setLaunchCompressionRequested(true);
+				} else if (!intakeInUse.getAsBoolean()) {
+					pivot.setMotorSlow(PivotConstants.States.Closed);
+					roller.setTarget(RollerConstants.CompressingVoltage);
+				}
 				compressing = true;
 			}
 		} else {
@@ -79,8 +99,11 @@ public class EjectCommand extends Command {
 		}
 	}
 
+	/** Releases launch compression via {@link Superstructure} or directly on pivot/roller. */
 	private void openIntake() {
-		if (compressing && !intakeInUse.getAsBoolean()) {
+		if (superstructure != null) {
+			superstructure.setLaunchCompressionRequested(false);
+		} else if (compressing && !intakeInUse.getAsBoolean()) {
 			pivot.setMotor(PivotConstants.States.Open);
 			roller.setTarget(RollerConstants.OffVoltage);
 		}

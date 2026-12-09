@@ -5,7 +5,7 @@
 package frc.robot;
 
 import com.overture.lib.robots.OvertureLoop;
-import com.overture.lib.tunables.TunableRegistry;
+import com.overture.lib.tunables.Tunables;
 import com.overture.lib.utils.Logging;
 import edu.wpi.first.wpilibj.TimedRobot;
 import edu.wpi.first.wpilibj2.command.Command;
@@ -19,7 +19,7 @@ public class Robot extends TimedRobot {
   public Robot() {
     Logging.startLogging();
     m_robotContainer = new RobotContainer();
-    TunableRegistry.update();
+    Tunables.update();
   }
 
   @Override
@@ -39,7 +39,7 @@ public class Robot extends TimedRobot {
 
   @Override
   public void autonomousInit() {
-    TunableRegistry.update();
+    Tunables.update();
     m_autonomousCommand = m_robotContainer.getAutonomousCommand();
 
     if (m_autonomousCommand != null) {

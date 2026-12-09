@@ -6,10 +6,11 @@ import com.ctre.phoenix6.controls.VoltageOut;
 import com.overture.lib.motorcontrollers.OverTalonFX;
 import com.ctre.phoenix6.hardware.CANrange;
 import edu.wpi.first.units.measure.Voltage;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import com.overture.lib.utils.Logging;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
+import frc.robot.Subsystems.MechanismCurrentLimiter;
 import edu.wpi.first.math.filter.Debouncer;
 import edu.wpi.first.math.filter.Debouncer.DebounceType;
 
@@ -20,6 +21,7 @@ public class Indexer extends SubsystemBase{
     protected OverTalonFX indexerMotor2;
     protected OverTalonFX indexerMotor3;
     protected OverTalonFX indexerMotor4;
+    private final MechanismCurrentLimiter currentLimiter;
 
     protected CANrange shooterCanRange;
     protected CANrange hopperCanRange;
@@ -47,7 +49,19 @@ public class Indexer extends SubsystemBase{
         indexerMotor2.setFollow(IndexerConstants.leaderCanId, true);
         indexerMotor3.setFollow(IndexerConstants.leaderCanId, true);
         indexerMotor4.setFollow(IndexerConstants.leaderCanId, false);
+        currentLimiter = new MechanismCurrentLimiter(
+                IndexerConstants.motorConfig().CurrentLimits, 10.0, 40.0,
+                indexerMotorLead, indexerMotor2, indexerMotor3, indexerMotor4);
     }
+
+	/**
+	 * Asynchronously updates the 4-motor indexer supply-current cap for {@code EnergyBudget}.
+	 *
+	 * @param totalSubsystemAmps total supply current allowance for all 4 indexer motors, in amps
+	 */
+	public void setSupplyCurrentLimitAmps(double totalSubsystemAmps) {
+		currentLimiter.applyTotalLimitAmps(totalSubsystemAmps);
+	}
 
 	public Command setVoltage(Voltage volts) {
 		return runOnce(() -> {
@@ -87,14 +101,8 @@ public class Indexer extends SubsystemBase{
 	}
 
 	public void updateTelemetry() {
-		// SmartDashboard.putNumber("Subsystems/Indexer/Voltage", getVoltage());
-		// SmartDashboard.putNumber("Subsystems/Indexer/Target", getTarget());
-		SmartDashboard.putBoolean("Subsystems/Indexer/HopperFull", isHopperFull());
-		SmartDashboard.putBoolean("Subsystems/Indexer/ShooterFull", isShooterFull());
-		// SmartDashboard.putNumber("Subsystems/Indexer/HopperDistance", hopperCanRange.getDistance().getValueAsDouble());
-		// SmartDashboard.putNumber("Subsystems/Indexer/ShooterDistance", shooterCanRange.getDistance().getValueAsDouble());
-		// SmartDashboard.putNumber("Subsystems/Indexer/HopperSignalStrength", hopperCanRange.getSignalStrength().getValueAsDouble());
-		// SmartDashboard.putNumber("Subsystems/Indexer/ShooterSignalStrength", shooterCanRange.getSignalStrength().getValueAsDouble());
+		Logging.logBoolean("/Subsystems/Indexer/HopperFull", isHopperFull(), Logging.Destination.LOG_ONLY);
+		Logging.logBoolean("/Subsystems/Indexer/ShooterFull", isShooterFull(), Logging.Destination.LOG_ONLY);
 	}
 
 	private boolean isFuelInHopper(){

@@ -4,25 +4,28 @@
 
 package frc.robot;
 
+import com.overture.lib.energy.EnergyBudget;
 import com.overture.lib.gamepads.OverXboxController;
 import com.overture.lib.subsystems.vision.CameraConfig;
-import com.overture.lib.subsystems.vision.CameraKind;
-import com.overture.lib.subsystems.vision.LimelightHelpers;
 import com.overture.lib.subsystems.vision.LimelightModel;
 import com.overture.lib.subsystems.vision.OverVision;
 import com.overture.lib.tunables.TunableDouble;
 import com.overture.lib.tunables.Tunables;
-import com.overture.lib.utils.UtilityFunctions;
 import edu.wpi.first.apriltag.AprilTagFieldLayout;
 import edu.wpi.first.apriltag.AprilTagFields;
+import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.PowerDistribution;
+import edu.wpi.first.wpilibj.PowerDistribution.ModuleType;
 import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
+import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 import frc.robot.Subsystems.Chassis.BLinePaths;
 import frc.robot.Subsystems.Chassis.Chassis;
 import frc.robot.Subsystems.Hood.Hood;
@@ -31,28 +34,32 @@ import frc.robot.Subsystems.Indexer.Indexer;
 import frc.robot.Subsystems.Intake.Pivot.Pivot;
 import frc.robot.Subsystems.Intake.Pivot.PivotConstants;
 import frc.robot.Subsystems.Intake.Rollers.Roller;
-import frc.robot.Subsystems.Intake.Rollers.RollerConstants;
 import frc.robot.Subsystems.Shooter.Shooter;
 import frc.robot.Subsystems.Shooter.ShooterConstants;
+import frc.robot.Subsystems.Superstructure.Superstructure;
 import frc.robot.commands.DriveCommand;
 import frc.robot.commands.LaunchCommand;
 import frc.robot.commands.LaunchModes;
 import frc.robot.commands.autos.AutoCommands;
 import frc.robot.commands.autos.AutoRoutines;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 public class RobotContainer {
 
 	// Subsystems
-	public final Chassis chassis = new Chassis();
+	private final PowerDistribution pdh = new PowerDistribution(1, ModuleType.kRev);
 	protected Hood hood = new Hood();
 	protected Pivot pivot = new Pivot();
 	protected Roller roller = new Roller();
 	protected Indexer indexer = new Indexer();
 	protected Shooter shooter = new Shooter();
+	private final Superstructure superstructure = new Superstructure(pivot, roller);
+	public final Chassis chassis = new Chassis(pdh, pivot::getPosition);
 
 	// Controllers. There is no operator controller, the driver does everything
 	private final OverXboxController driver = new OverXboxController(0, 0.20, 0.2);
@@ -65,15 +72,14 @@ public class RobotContainer {
 
 	private static final int bluePipeline = 0;
 	private static final int redPipeline = 1;
-	private int limelightPipeline = -1;
 
-	@SuppressWarnings("unused")
 	private final OverVision vision = createVision();
 
 	// Autonomous
 	private final BLinePaths paths = new BLinePaths(chassis);
 	private final SendableChooser<Command> autoChooser = new SendableChooser<>();
 	private final Map<String, Command> autoByName = new LinkedHashMap<>();
+	private final Map<Command, Supplier<Pose2d>> autoStartPoses = new IdentityHashMap<>();
 
 	// Shooter trims via live Tunables (/Tunables/LaunchCommand/*), 1.0 means the table as it is
 	private final TunableDouble hubShooterMulti = Tunables.addDouble("/LaunchCommand/HubShooterMulti", 1.0);
@@ -87,70 +93,91 @@ public class RobotContainer {
 			() -> getShooterMulti(LaunchModes.HUB));
 
 	public RobotContainer() {
+		registerEnergyConsumers();
 		configDriverBindings();
 		configureAutos();
 	}
 
+	/** Registers priority-tiered mechanism consumers with the chassis's whole-robot {@link EnergyBudget}. */
+	private void registerEnergyConsumers() {
+		EnergyBudget budget = chassis.getEnergyBudget();
+		budget.registerConsumer(
+				"Shooter", EnergyBudget.kPriorityCritical, 60.0, 140.0, shooter::setSupplyCurrentLimitAmps);
+		budget.registerConsumer(
+				"Indexer", EnergyBudget.kPriorityAuxiliary, 40.0, 160.0, indexer::setSupplyCurrentLimitAmps);
+		budget.registerConsumer(
+				"Rollers", EnergyBudget.kPriorityDrivetrain + 5, 20.0, 80.0, roller::setSupplyCurrentLimitAmps);
+	}
+
 	public void configDriverBindings() {
 		chassis.setDefaultCommand(new DriveCommand(chassis, driver));
+		RobotModeTriggers.teleop().whileTrue(chassis.maintainHeading(() -> driver.getRightX()));
 
-		// Between launches the shooter idles at a fixed speed, so a launch only adds
-		// the last part of the spin-up. Tracking the hub distance here instead cost
-		// twice the battery, Oct 31 logs. Not gated on the fuel sensors: they read
-		// empty most of the time and flip hundreds of times a session
 		shooter.setDefaultCommand(shooter.trackVelocity(() -> ShooterConstants.IdleSpeed));
 
 		hood.setDefaultCommand(
 				Commands.either(hood.holdPosition(HoodConstants.States.Close), hood.HoodHoming(), hood::isHomed));
 
-		// Between shots the indexer keeps the fuel ready at the shooter
 		indexer.setDefaultCommand(indexer.preloadShooter());
 
 		driver.back().onTrue(chassis.resetHeadingCommand());
 
-		driver.leftTrigger().whileTrue(Commands.parallel(
-				pivot.setPosition(PivotConstants.States.Open),
-				roller.setVoltage(RollerConstants.IntakingVoltage)));
-		driver.leftTrigger().onFalse(roller.setVoltage(RollerConstants.OffVoltage));
-
-		driver.x().whileTrue(Commands.parallel(
-				pivot.setPositionSlow(PivotConstants.States.Closed),
-				roller.setVoltage(RollerConstants.CompressingVoltage)));
-		driver.x().onFalse(Commands.parallel(
-				pivot.setPosition(PivotConstants.States.Open),
-				roller.setVoltage(RollerConstants.OffVoltage)));
+		RobotModeTriggers.teleop().whileTrue(
+				superstructure.teleopIntakeCommand(driver.leftTrigger(), driver.x()));
 
 		driver.start().onTrue(hood.HoodHoming());
 
 		driver.rightTrigger().whileTrue(new LaunchCommand(shooter, hood, chassis, indexer, pivot, roller,
-				LaunchModes.HUB, () -> getShooterMulti(LaunchModes.HUB), intakeInUse));
+				superstructure, LaunchModes.HUB, () -> getShooterMulti(LaunchModes.HUB), intakeInUse));
 		driver.leftBumper().whileTrue(new LaunchCommand(shooter, hood, chassis, indexer, pivot, roller,
-				LaunchModes.PASS, () -> getShooterMulti(LaunchModes.PASS), intakeInUse));
+				superstructure, LaunchModes.PASS, () -> getShooterMulti(LaunchModes.PASS), intakeInUse));
 		driver.rightBumper().onTrue(chassis.dodge(driver.rightBumper(), driver));
 	}
 
-	private void addAuto(String name, Command cmd) {
+	private void addAuto(String name, Command cmd, Supplier<Pose2d> startPose) {
 		autoChooser.addOption(name, cmd);
 		autoByName.put(name, cmd);
+		if (startPose != null) {
+			autoStartPoses.put(cmd, startPose);
+		}
 	}
 
+	/** Configures autonomous routines and registers the disabled starting-line pose alert. */
 	private void configureAutos() {
 		Command none = Commands.none();
 		autoChooser.setDefaultOption("None", none);
 		autoByName.put("None", none);
 
-		addAuto("Double pass right", AutoRoutines.DoublePass(paths, autos, false));
-		addAuto("Double pass left", AutoRoutines.DoublePass(paths, autos, true));
-		addAuto("Alternate double pass right", AutoRoutines.AlternateDoublePass(paths, autos, false));
-		addAuto("Alternate double pass left", AutoRoutines.AlternateDoublePass(paths, autos, true));
-		addAuto("Follower Extended right", AutoRoutines.FollowerExtended(paths, autos, false));
-		addAuto("Follower Extended left", AutoRoutines.FollowerExtended(paths, autos, true));
-		addAuto("Follower Close right", AutoRoutines.FollowerClose(paths, autos, false));
-		addAuto("Follower Close left", AutoRoutines.FollowerClose(paths, autos, true));
-		addAuto("Follower CloseTrench right", AutoRoutines.FollowerCloseTrench(paths, autos, false));
-		addAuto("Follower CloseTrench left", AutoRoutines.FollowerCloseTrench(paths, autos, true));
+		addAuto("Double pass right", AutoRoutines.DoublePass(paths, autos, false),
+				() -> paths.getStartPose("firstpass", false));
+		addAuto("Double pass left", AutoRoutines.DoublePass(paths, autos, true),
+				() -> paths.getStartPose("firstpass", true));
+		addAuto("Alternate double pass right", AutoRoutines.AlternateDoublePass(paths, autos, false),
+				() -> paths.getStartPose("firstpass", false));
+		addAuto("Alternate double pass left", AutoRoutines.AlternateDoublePass(paths, autos, true),
+				() -> paths.getStartPose("firstpass", true));
+		addAuto("Follower Extended right", AutoRoutines.FollowerExtended(paths, autos, false),
+				() -> paths.getStartPose("FollowerExtended", false));
+		addAuto("Follower Extended left", AutoRoutines.FollowerExtended(paths, autos, true),
+				() -> paths.getStartPose("FollowerExtended", true));
+		addAuto("Follower Close right", AutoRoutines.FollowerClose(paths, autos, false),
+				() -> paths.getStartPose("FollowerClose", false));
+		addAuto("Follower Close left", AutoRoutines.FollowerClose(paths, autos, true),
+				() -> paths.getStartPose("FollowerClose", true));
+		addAuto("Follower CloseTrench right", AutoRoutines.FollowerCloseTrench(paths, autos, false),
+				() -> paths.getStartPose("FollowerCloseTrench", false));
+		addAuto("Follower CloseTrench left", AutoRoutines.FollowerCloseTrench(paths, autos, true),
+				() -> paths.getStartPose("FollowerCloseTrench", true));
 
 		SmartDashboard.putData("Auto Chooser", autoChooser);
+		chassis.startPoseAlert(this::getSelectedAutoStartPose, 0.25, Rotation2d.fromDegrees(10.0));
+	}
+
+	/** Returns the expected starting pose of the currently selected auto, or {@code null} for None. */
+	private Pose2d getSelectedAutoStartPose() {
+		Command selected = getAutonomousCommand();
+		Supplier<Pose2d> supplier = selected != null ? autoStartPoses.get(selected) : null;
+		return supplier != null ? supplier.get() : null;
 	}
 
 	public Command getAutonomousCommand() {
@@ -176,8 +203,6 @@ public class RobotContainer {
 
 		SmartDashboard.putNumber("MatchTime", DriverStation.getMatchTime());
 		SmartDashboard.putBoolean("Vision/AnyTagVisible", isAnyTagVisible());
-
-		updateLimelightPipelines();
 	}
 
 	// Read fresh every time so a trim typed mid-match takes effect on the next loop
@@ -188,39 +213,36 @@ public class RobotContainer {
 		return hubShooterMulti.get();
 	}
 
-	// Switches both Limelights to the alliance pipeline, once per change
-	private void updateLimelightPipelines() {
-		int wanted = UtilityFunctions.isRedAlliance() ? redPipeline : bluePipeline;
-		if (wanted != limelightPipeline) {
-			LimelightHelpers.setPipelineIndex(limelightRightName, wanted);
-			LimelightHelpers.setPipelineIndex(limelightLeftName, wanted);
-			limelightPipeline = wanted;
-		}
-	}
-
-	// Whether either Limelight sees a tag
+	/**
+	 * Returns whether any configured AprilTag camera currently sees a fresh target.
+	 *
+	 * @return {@code true} if at least one camera sees an AprilTag
+	 */
 	public boolean isAnyTagVisible() {
-		return LimelightHelpers.getTV(limelightRightName) || LimelightHelpers.getTV(limelightLeftName);
+		return vision.hasAnyTarget();
 	}
 
+	/** Builds the unified {@link OverVision} subsystem with typed Limelight configs and alliance pipelines. */
 	private OverVision createVision() {
 		OverVision.Defaults defaults = new OverVision.Defaults();
 		defaults.yawCorrectionThresholdDegrees = 10.0;
 		List<CameraConfig> cameras = List.of(
-				new CameraConfig(limelightLeftName, CameraKind.LIMELIGHT,
+				CameraConfig.limelight(limelightLeftName,
 						new Transform3d(
 								Units.inchesToMeters(-13.659907),
 								Units.inchesToMeters(1.7318223),
 								Units.inchesToMeters(14.785706),
 								new Rotation3d(0.0, Units.degreesToRadians(-15.0), Math.PI)))
-						.withLimelightModel(LimelightModel.LL4),
-				new CameraConfig(limelightRightName, CameraKind.LIMELIGHT,
+						.withModel(LimelightModel.LL4)
+						.withAlliancePipelines(bluePipeline, redPipeline),
+				CameraConfig.limelight(limelightRightName,
 						new Transform3d(
 								Units.inchesToMeters(-13.463993),
 								Units.inchesToMeters(-1.732177),
 								Units.inchesToMeters(14.999332),
 								new Rotation3d(0.0, Units.degreesToRadians(-30.0), Math.PI)))
-						.withLimelightModel(LimelightModel.LL4));
+						.withModel(LimelightModel.LL4)
+						.withAlliancePipelines(bluePipeline, redPipeline));
 		return new OverVision(tagLayout, chassis, defaults, cameras);
 	}
 }

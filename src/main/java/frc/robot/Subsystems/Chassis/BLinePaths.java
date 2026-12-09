@@ -4,6 +4,7 @@
 
 package frc.robot.Subsystems.Chassis;
 
+import com.overture.lib.utils.AllianceFlip;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.geometry.Pose2d;
 // import edu.wpi.first.math.geometry.Translation2d;
@@ -133,6 +134,20 @@ public final class BLinePaths {
 	 */
 	public Command resetAndFollow(String pathName, boolean mirrored) {
 		return build(pathName, mirrored, true);
+	}
+
+	/**
+	 * Returns the expected field-relative starting pose for {@code pathName}, mirrored and
+	 * alliance-flipped to match the active match alliance.
+	 *
+	 * @param pathName deployed BLine path asset name
+	 * @param mirrored {@code true} for the left-side mirrored path variant
+	 * @return expected starting pose in field coordinates
+	 */
+	public Pose2d getStartPose(String pathName, boolean mirrored) {
+		Pose2d bluePose = load(pathName).getStartPose();
+		Pose2d sidePose = mirrored ? AllianceFlip.mirrorLeftRight(bluePose) : bluePose;
+		return AllianceFlip.flipIfRed(sidePose);
 	}
 
 	
