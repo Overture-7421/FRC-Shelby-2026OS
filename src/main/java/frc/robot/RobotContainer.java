@@ -41,9 +41,9 @@ import frc.robot.Subsystems.Indexer.Indexer;
 import frc.robot.Subsystems.Intake.Pivot.Pivot;
 import frc.robot.Subsystems.Intake.Pivot.PivotConstants;
 import frc.robot.Subsystems.Intake.Rollers.Roller;
-import frc.robot.Subsystems.Intake.Rollers.RollerConstants;
 import frc.robot.Subsystems.Shooter.Shooter;
 import frc.robot.Subsystems.Shooter.ShooterConstants;
+import frc.robot.Subsystems.Superstructure.Superstructure;
 import frc.robot.commands.DriveCommand;
 import frc.robot.commands.LaunchCommand;
 import frc.robot.commands.LaunchModes;
@@ -59,6 +59,7 @@ public class RobotContainer {
 	protected Roller roller = new Roller();
 	protected Indexer indexer = new Indexer();
 	protected Shooter shooter = new Shooter();
+	private final Superstructure superstructure = new Superstructure(pivot, roller);
 	public final Chassis chassis = new Chassis(pdh, pivot::getPosition);
 
 	// Controllers. There is no operator controller, the driver does everything
@@ -128,24 +129,15 @@ public class RobotContainer {
 
 		driver.view().onTrue(chassis.resetHeadingCommand());
 
-		driver.leftTrigger().whileTrue(Commands.parallel(
-				pivot.setPosition(PivotConstants.States.Open),
-				roller.setVoltage(RollerConstants.IntakingVoltage)));
-		driver.leftTrigger().onFalse(roller.setVoltage(RollerConstants.OffVoltage));
-
-		driver.x().whileTrue(Commands.parallel(
-				pivot.setPositionSlow(PivotConstants.States.Closed),
-				roller.setVoltage(RollerConstants.CompressingVoltage)));
-		driver.x().onFalse(Commands.parallel(
-				pivot.setPosition(PivotConstants.States.Open),
-				roller.setVoltage(RollerConstants.OffVoltage)));
+		RobotModeTriggers.teleop().whileTrue(
+				superstructure.teleopIntakeCommand(driver.leftTrigger(), driver.x()));
 
 		driver.menu().onTrue(hood.HoodHoming());
 
 		driver.rightTrigger().whileTrue(new LaunchCommand(shooter, hood, chassis, indexer, pivot, roller,
-				LaunchModes.HUB, () -> getShooterMulti(LaunchModes.HUB), intakeInUse));
+				superstructure, LaunchModes.HUB, () -> getShooterMulti(LaunchModes.HUB), intakeInUse));
 		driver.leftBumper().whileTrue(new LaunchCommand(shooter, hood, chassis, indexer, pivot, roller,
-				LaunchModes.PASS, () -> getShooterMulti(LaunchModes.PASS), intakeInUse));
+				superstructure, LaunchModes.PASS, () -> getShooterMulti(LaunchModes.PASS), intakeInUse));
 		driver.rightBumper().onTrue(chassis.dodge(driver.rightBumper(), driver));
 	}
 
