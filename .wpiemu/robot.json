@@ -85,7 +85,8 @@
           "freeSpeedRadPerSec": 771.5751557216531
         },
         "steerGearRatio": 26.090908,
-        "steerInertiaKgM2": 0.004
+        "steerInertiaKgM2": 0.004,
+        "couplingGearRatio": 4.5
       },
       {
         "name": "fr",
@@ -129,7 +130,8 @@
           "freeSpeedRadPerSec": 771.5751557216531
         },
         "steerGearRatio": 26.090908,
-        "steerInertiaKgM2": 0.004
+        "steerInertiaKgM2": 0.004,
+        "couplingGearRatio": 4.5
       },
       {
         "name": "bl",
@@ -173,7 +175,8 @@
           "freeSpeedRadPerSec": 771.5751557216531
         },
         "steerGearRatio": 26.090908,
-        "steerInertiaKgM2": 0.004
+        "steerInertiaKgM2": 0.004,
+        "couplingGearRatio": 4.5
       },
       {
         "name": "br",
@@ -217,7 +220,8 @@
           "freeSpeedRadPerSec": 771.5751557216531
         },
         "steerGearRatio": 26.090908,
-        "steerInertiaKgM2": 0.004
+        "steerInertiaKgM2": 0.004,
+        "couplingGearRatio": 4.5
       }
     ],
     "mappings": [

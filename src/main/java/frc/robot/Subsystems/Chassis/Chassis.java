@@ -23,9 +23,8 @@ import edu.wpi.first.math.util.Units;
 public class Chassis extends SwerveChassis {
 	private static final double kDriveGearRatio = 7.03;
 	private static final double kTurnGearRatio = 287.0 / 11.0;
-	// SDS MK5n R1 first-stage spur ratio is 54/12 = 4.5; keep 0.0 until coupling sign is verified
-	// against Phoenix Tuner X on hardware and matched in .wpiemu/robot.json.
-	private static final double kCouplingGearRatio = 0.0;
+	// SDS MK5n R1 first-stage spur ratio is 54/12 = 4.5 (verify sign on blocks against Tuner X).
+	private static final double kCouplingGearRatio = 54.0 / 12.0;
 	private static final double kWheelDiameterMeters = Units.inchesToMeters(4.0);
 	private static final double kTrackXInches = 11.125;
 	private static final double kTrackYInches = 10.875;
