@@ -85,28 +85,28 @@ public final class LaunchConstants {
 
 	// Distance to the hub in meters -> seconds the fuel spends in the air.
 	public static final InterpolatingTable DistanceToTimeOfFlightForHub = new InterpolatingTable(
-			1.3, 0.42,
-			2.5, 0.55,
-			3.5, 0.68,
-			5.0, 0.85);
+			1.3, 0.28,
+			2.5, 0.38,
+			3.5, 0.48,
+			5.0, 0.62);
 
 	// Rear shooter exit point in the robot frame (+X forward, +Y left), in meters.
 	public static final Translation2d RobotToShooter = new Translation2d(-0.30, 0.0);
 
 	// Feeder + command loop release latency lookahead, in seconds.
-	public static final double ReleaseLatencySeconds = 0.03;
+	public static final double ReleaseLatencySeconds = 0.02;
 
-	// Physical predicted-miss radius gates replacing the fixed standing-still hub gate.
-	public static final double HubMaxMissRadiusMeters = 0.28;
-	public static final double PassMaxMissRadiusMeters = 0.65;
+	// Physical predicted-miss radius gates for HUB and PASS targets.
+	public static final double HubMaxMissRadiusMeters = 0.18;
+	public static final double PassMaxMissRadiusMeters = 0.55;
 
 	// What has to be true before the indexer is allowed to feed the shooter
 	public static final Angle HubChassisTolerance = Degrees.of(4.0);
-	public static final LinearVelocity HubSpeedTolerance = MetersPerSecond.of(1.5);
+	public static final LinearVelocity HubSpeedTolerance = MetersPerSecond.of(0.35);
 	public static final Distance HubMinimumDistance = Meters.of(1.5);
 
 	public static final Angle PassChassisTolerance = Degrees.of(5.0);
-	public static final LinearVelocity PassSpeedTolerance = MetersPerSecond.of(2.5);
+	public static final LinearVelocity PassSpeedTolerance = MetersPerSecond.of(1.5);
 
 	// How much of the driver's translation gets through while the chassis aligns
 	public static final double HubTranslationScalar = 1.0;

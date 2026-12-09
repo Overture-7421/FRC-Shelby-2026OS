@@ -61,10 +61,7 @@ public final class AutoCommands {
 		this.hubMulti = hubMulti;
 
 		FollowPathV2.registerEventTrigger("intakeOn", () -> roller.setTarget(RollerConstants.IntakingVoltage));
-		FollowPathV2.registerEventTrigger("intakeOff", () -> {
-			roller.setTarget(RollerConstants.OffVoltage);
-			preSpinShooterForHub();
-		});
+		FollowPathV2.registerEventTrigger("intakeOff", () -> roller.setTarget(RollerConstants.OffVoltage));
 		FollowPathV2.registerEventTrigger("preSpinHub", this::preSpinShooterForHub);
 	}
 
