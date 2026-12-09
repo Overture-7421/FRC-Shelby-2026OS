@@ -9,7 +9,7 @@ java {
     targetCompatibility = JavaVersion.VERSION_25
 }
 
-def overtureLibVersion = project.findProperty('overtureLibVersion') ?: '2027.0.0-v4'
+def overtureLibVersion = project.findProperty('overtureLibVersion') ?: '2027.0.0-v7'
 
 application.mainClass = "frc.robot.Main"
 wpi.java.runSimWithDebugJni = false

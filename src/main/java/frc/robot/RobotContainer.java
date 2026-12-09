@@ -6,11 +6,8 @@ package frc.robot;
 
 import com.overture.lib.gamepads.OverXboxController;
 import com.overture.lib.subsystems.vision.CameraConfig;
-import com.overture.lib.subsystems.vision.CameraKind;
-import com.overture.lib.subsystems.vision.LimelightHelpers;
 import com.overture.lib.subsystems.vision.LimelightModel;
 import com.overture.lib.subsystems.vision.OverVision;
-import com.overture.lib.utils.UtilityFunctions;
 
 import java.util.List;
 import org.wpilib.fields.Field;
@@ -26,6 +23,7 @@ import org.wpilib.tunable.TunableDouble;
 import org.wpilib.tunable.Tunables;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
+import org.wpilib.command2.button.RobotModeTriggers;
 
 import java.util.function.BooleanSupplier;
 import frc.robot.Subsystems.Chassis.BLinePaths;
@@ -66,9 +64,7 @@ public class RobotContainer {
 
 	private static final int bluePipeline = 0;
 	private static final int redPipeline = 1;
-	private int limelightPipeline = -1;
 
-	@SuppressWarnings("unused")
 	private final OverVision vision = createVision();
 
 	// Autonomous
@@ -94,6 +90,7 @@ public class RobotContainer {
 
 	public void configDriverBindings() {
 		chassis.setDefaultCommand(new DriveCommand(chassis, driver));
+		RobotModeTriggers.teleop().whileTrue(chassis.maintainHeading(() -> driver.getRightX()));
 
 		// Between launches the shooter idles at a fixed speed, so a launch only adds
 		// the last part of the spin-up. Tracking the hub distance here instead cost
@@ -178,11 +175,14 @@ public class RobotContainer {
 
 		Logging.logDouble("/Match/Time", MatchState.getMatchTime(), "s", Logging.Destination.DASHBOARD_ONLY);
 		Logging.logBoolean("/Vision/AnyTagVisible", isAnyTagVisible(), Logging.Destination.DASHBOARD_ONLY);
-
-		updateLimelightPipelines();
 	}
 
-	// Read fresh every time so a trim typed mid-match takes effect on the next loop
+	/**
+	 * Reads the live dashboard shooter velocity trim multiplier for {@code launchMode}.
+	 *
+	 * @param launchMode active hub or pass shot mode
+	 * @return velocity trim multiplier
+	 */
 	private double getShooterMulti(LaunchModes launchMode) {
 		if (launchMode == LaunchModes.PASS) {
 			return passShooterMulti.get();
@@ -190,35 +190,32 @@ public class RobotContainer {
 		return hubShooterMulti.get();
 	}
 
-	// Switches both Limelights to the alliance pipeline, once per change
-	private void updateLimelightPipelines() {
-		int wanted = UtilityFunctions.isRedAlliance() ? redPipeline : bluePipeline;
-		if (wanted != limelightPipeline) {
-			LimelightHelpers.setPipelineIndex(limelightRightName, wanted);
-			LimelightHelpers.setPipelineIndex(limelightLeftName, wanted);
-			limelightPipeline = wanted;
-		}
-	}
-
-	// Whether either Limelight sees a tag
+	/**
+	 * Returns whether any configured AprilTag camera currently sees a fresh target.
+	 *
+	 * @return {@code true} if at least one camera sees an AprilTag
+	 */
 	public boolean isAnyTagVisible() {
-		return LimelightHelpers.getTV(limelightRightName) || LimelightHelpers.getTV(limelightLeftName);
+		return vision.hasAnyTarget();
 	}
 
+	/** Builds the unified {@link OverVision} subsystem with typed Limelight configs and alliance pipelines. */
 	private OverVision createVision() {
 		OverVision.Defaults defaults = new OverVision.Defaults();
 		defaults.yawCorrectionThresholdDegrees = 10.0;
 		List<CameraConfig> cameras = List.of(
-				new CameraConfig(limelightLeftName, CameraKind.LIMELIGHT,
+				CameraConfig.limelight(limelightLeftName,
 						new Transform3d(
 								Units.inchesToMeters(-13.659907), Units.inchesToMeters(1.7318223), Units.inchesToMeters(14.785706),
 								new Rotation3d(0.0, Units.degreesToRadians(-15.0), Math.PI)))
-						.withLimelightModel(LimelightModel.LL4),
-				new CameraConfig(limelightRightName, CameraKind.LIMELIGHT,
+						.withModel(LimelightModel.LL4)
+						.withAlliancePipelines(bluePipeline, redPipeline),
+				CameraConfig.limelight(limelightRightName,
 						new Transform3d(
 								Units.inchesToMeters(-13.463993), Units.inchesToMeters(-1.732177), Units.inchesToMeters(14.999332),
 								new Rotation3d(0.0, Units.degreesToRadians(-30.0), Math.PI)))
-						.withLimelightModel(LimelightModel.LL4));
+						.withModel(LimelightModel.LL4)
+						.withAlliancePipelines(bluePipeline, redPipeline));
 		return new OverVision(tagLayout, chassis, defaults, cameras);
 	}
 }

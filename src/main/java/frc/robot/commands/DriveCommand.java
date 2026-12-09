@@ -24,8 +24,13 @@ public class DriveCommand extends Command {
 
 	private final Chassis chassis;
 	private final OverXboxController gamepad;
-	private int allianceMulti = 1;
 
+	/**
+	 * Creates the default field-relative teleop drive command.
+	 *
+	 * @param chassis swerve drivetrain subsystem
+	 * @param gamepad driver Xbox controller
+	 */
 	public DriveCommand(Chassis chassis, OverXboxController gamepad) {
 		this.chassis = chassis;
 		this.gamepad = gamepad;
@@ -33,12 +38,8 @@ public class DriveCommand extends Command {
 	}
 
 	@Override
-	public void initialize() {
-		allianceMulti = UtilityFunctions.isRedAlliance() ? -1 : 1;
-	}
-
-	@Override
 	public void execute() {
+		int allianceMulti = UtilityFunctions.isRedAlliance() ? -1 : 1;
 		double stickX = allianceMulti * -gamepad.getLeftY();
 		double stickY = allianceMulti * -gamepad.getLeftX();
 		double stickMagnitude = Math.min(1.0, Math.hypot(stickX, stickY));
