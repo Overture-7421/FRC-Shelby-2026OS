@@ -7,14 +7,13 @@ import static org.wpilib.units.Units.RotationsPerSecond;
 
 import java.util.function.DoubleSupplier;
 
-import com.overture.lib.math.ChassisAccels;
-import com.overture.lib.math.TargetingWhileMoving;
+import com.overture.lib.math.ShotSolution;
+import com.overture.lib.math.ShotSolver;
 import com.overture.lib.utils.AllianceFlip;
 import com.overture.lib.utils.Logging;
 import com.overture.lib.utils.UtilityFunctions;
 
 import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.command2.Command;
@@ -22,23 +21,34 @@ import frc.robot.Subsystems.Chassis.Chassis;
 import frc.robot.Subsystems.Hood.Hood;
 import frc.robot.Subsystems.Shooter.Shooter;
 
+/**
+ * Aims the chassis, hood, and shooter at the HUB or PASS target using OvertureLib's {@link
+ * ShotSolver}, gating launch readiness on physical predicted landing miss radius rather than a
+ * stationary speed lock.
+ */
 public class VisionAlignCmd extends Command {
 	private final Shooter shooter;
 	private final Hood hood;
 	private final Chassis chassis;
 	private final LaunchModes launchMode;
 	private final DoubleSupplier multiSupplier;
-
-	private final TargetingWhileMoving targetWhileMoving = new TargetingWhileMoving(
-			LaunchConstants.DistanceToTimeOfFlightForPass, 0.01);
+	private final ShotSolver shotSolver;
 
 	private final PassTargetSwitcher passTargetSwitcher = new PassTargetSwitcher(
 			LaunchConstants.LeftPass, LaunchConstants.RightPass, LaunchConstants.PassOverlap);
 
-	private double chassisError = 0.0;
 	private boolean readyToLaunch = false;
 	private boolean shooterReady = false;
 
+	/**
+	 * Builds the aiming and spin-up command for {@code launchMode}.
+	 *
+	 * @param shooter flywheel subsystem
+	 * @param hood adjustable hood subsystem
+	 * @param chassis swerve chassis (modified via non-requiring {@code SpeedModifier})
+	 * @param launchMode HUB scoring or PASS mode
+	 * @param multiSupplier dashboard shooter velocity trim multiplier
+	 */
 	public VisionAlignCmd(Shooter shooter, Hood hood, Chassis chassis, LaunchModes launchMode,
 			DoubleSupplier multiSupplier) {
 		this.shooter = shooter;
@@ -46,9 +56,14 @@ public class VisionAlignCmd extends Command {
 		this.chassis = chassis;
 		this.launchMode = launchMode;
 		this.multiSupplier = multiSupplier;
+		this.shotSolver = new ShotSolver(
+				launchMode == LaunchModes.PASS
+						? LaunchConstants.DistanceToTimeOfFlightForPass
+						: LaunchConstants.DistanceToTimeOfFlightForHub,
+				LaunchConstants.RobotToShooter,
+				LaunchConstants.ShooterSide,
+				LaunchConstants.ReleaseLatencySeconds);
 
-		// The chassis is not a requirement: DriveCommand or BLine keeps driving, and our
-		// per-loop SpeedModifier layers heading-lock + translation scaling cleanly on top.
 		addRequirements(shooter, hood);
 	}
 
@@ -61,70 +76,84 @@ public class VisionAlignCmd extends Command {
 	@Override
 	public void execute() {
 		Pose2d chassisPose = chassis.getEstimatedPose();
-		boolean redAlliance = UtilityFunctions.isRedAlliance();
-		Translation2d targetCoords = (launchMode == LaunchModes.PASS)
-				? passTargetSwitcher.getPassTarget(chassisPose, redAlliance)
-				: LaunchConstants.HubPose;
-		if (redAlliance) {
-			targetCoords = AllianceFlip.flip(targetCoords);
-		}
+		Translation2d realTarget = resolveRealTarget(chassisPose);
+		ShotSolution solution = shotSolver.solveFromRobotRelative(
+				chassisPose, chassis.getCurrentSpeeds(), chassis.getCurrentAccels(), realTarget);
 
-		Translation2d movingGoalLocation = targetCoords;
-		if (launchMode == LaunchModes.PASS) {
-			targetWhileMoving.setTargetLocation(targetCoords);
-			ChassisVelocities speed = chassis.getCurrentSpeeds().toFieldRelative(chassisPose.getRotation());
-			ChassisAccels accel = ChassisAccels.fromRobotRelativeAccels(
-					chassis.getCurrentAccels(), chassisPose.getRotation());
-			movingGoalLocation = targetWhileMoving.getMovingTarget(chassisPose, speed, accel);
-		}
-
-		final Rotation2d targetAngle = movingGoalLocation.minus(chassisPose.getTranslation()).getAngle()
-				.orElse(Rotation2d.ZERO)
-				.plus(LaunchConstants.ShooterSide);
-		final Translation2d aimTarget = movingGoalLocation;
-		final double translationScalar = (launchMode == LaunchModes.PASS)
+		double translationScalar = (launchMode == LaunchModes.PASS)
 				? LaunchConstants.PassTranslationScalar
 				: LaunchConstants.HubTranslationScalar;
-
-		// Self-expiring per-loop speed modifier: evaluated against fresh ChassisState, vanishes automatically on end.
 		chassis.addSpeedModifier((desired, state) -> {
 			desired.vx *= translationScalar;
 			desired.vy *= translationScalar;
-			desired.omega = chassis.calculateAimPointOmega(state, aimTarget, LaunchConstants.ShooterSide);
+			ShotSolution liveSol = shotSolver.solveFromRobotRelative(
+					state.pose(), state.measuredSpeeds(), state.measuredAccels(), realTarget);
+			if (liveSol.valid()) {
+				desired.omega = chassis.calculateHeadingOmega(
+						state, liveSol.aimHeading(), liveSol.aimOmegaRadPerSec(), liveSol.aimAlphaRadPerSec2());
+			}
 		});
 
-		double distanceToTarget = chassisPose.getTranslation().getDistance(movingGoalLocation);
+		commandMechanisms(solution);
+		evaluateReadiness(chassisPose, solution);
+		logSolution(chassisPose, solution);
+	}
+
+	/** Resolves the alliance-flipped stationary HUB or PASS target coordinate. */
+	private Translation2d resolveRealTarget(Pose2d chassisPose) {
+		boolean redAlliance = UtilityFunctions.isRedAlliance();
+		Translation2d target = (launchMode == LaunchModes.PASS)
+				? passTargetSwitcher.getPassTarget(chassisPose, redAlliance)
+				: LaunchConstants.HubPose;
+		return redAlliance ? AllianceFlip.flip(target) : target;
+	}
+
+	/** Looks up and commands hood angle and flywheel speed from the compensated virtual range. */
+	private void commandMechanisms(ShotSolution solution) {
+		double range = solution.virtualDistanceMeters();
 		double hoodAngle = (launchMode == LaunchModes.PASS)
-				? LaunchConstants.DistanceToHoodForPass.get(distanceToTarget)
-				: LaunchConstants.DistanceToHoodForHub.get(distanceToTarget);
+				? LaunchConstants.DistanceToHoodForPass.get(range)
+				: LaunchConstants.DistanceToHoodForHub.get(range);
 		double shooterSpeed = (launchMode == LaunchModes.PASS)
-				? LaunchConstants.DistanceToShooterForPass.get(distanceToTarget)
-				: LaunchConstants.DistanceToShooterForHub.get(distanceToTarget);
-
-		double multi = multiSupplier.getAsDouble();
+				? LaunchConstants.DistanceToShooterForPass.get(range)
+				: LaunchConstants.DistanceToShooterForHub.get(range);
 		hood.setMotor(Degrees.of(hoodAngle));
-		shooter.setMotor(RotationsPerSecond.of(shooterSpeed * multi));
-		Logging.logString("/LaunchCommand/LaunchMode", launchMode.toString(), Logging.Destination.LOG_ONLY);
+		shooter.setMotor(RotationsPerSecond.of(shooterSpeed * multiSupplier.getAsDouble()));
+	}
 
-		chassisError = Math.abs(targetAngle.minus(chassisPose.getRotation()).getDegrees());
-		ChassisVelocities currentSpeeds = chassis.getCurrentSpeeds();
-		double chassisSpeed = Math.hypot(currentSpeeds.vx, currentSpeeds.vy);
-
+	/** Evaluates shooter/hood readiness and physical predicted-miss gating. */
+	private void evaluateReadiness(Pose2d chassisPose, ShotSolution solution) {
+		ChassisVelocities speeds = chassis.getCurrentSpeeds();
+		double chassisSpeed = Math.hypot(speeds.vx, speeds.vy);
 		shooterReady = shooter.isAtTarget() || (shooterReady && shooter.isNearTarget());
-		boolean shotConditions = shooterReady && hood.isAtTarget();
+		boolean mechanismsReady = shooterReady && hood.isAtTarget();
 		if (launchMode == LaunchModes.PASS) {
-			readyToLaunch = shotConditions
-					&& chassisError < LaunchConstants.PassChassisTolerance.in(Degrees)
+			readyToLaunch = mechanismsReady
+					&& solution.isWithinMissRadius(chassisPose.getRotation(), LaunchConstants.PassMaxMissRadiusMeters)
 					&& chassisSpeed <= LaunchConstants.PassSpeedTolerance.in(MetersPerSecond);
 		} else {
-			readyToLaunch = shotConditions
-					&& distanceToTarget >= LaunchConstants.HubMinimumDistance.in(Meters)
-					&& chassisError < LaunchConstants.HubChassisTolerance.in(Degrees)
+			readyToLaunch = mechanismsReady
+					&& solution.virtualDistanceMeters() >= LaunchConstants.HubMinimumDistance.in(Meters)
+					&& solution.isWithinMissRadius(chassisPose.getRotation(), LaunchConstants.HubMaxMissRadiusMeters)
 					&& chassisSpeed <= LaunchConstants.HubSpeedTolerance.in(MetersPerSecond);
 		}
+	}
+
+	/** Logs virtual target pose, predicted miss radius, and readiness status. */
+	private void logSolution(Pose2d chassisPose, ShotSolution solution) {
+		Logging.logString("/LaunchCommand/LaunchMode", launchMode.toString(), Logging.Destination.LOG_ONLY);
+		Logging.logStruct("/LaunchCommand/VirtualTarget", Pose2d.struct,
+				new Pose2d(solution.virtualTargetMeters(), solution.aimHeading()), Logging.Destination.LOG_ONLY);
+		Logging.logDouble("/LaunchCommand/PredictedMissMeters",
+				solution.predictedMissMeters(chassisPose.getRotation()), "m", Logging.Destination.LOG_ONLY);
 		Logging.logBoolean("/LaunchCommand/ReadyToLaunch", readyToLaunch, Logging.Destination.BOTH);
 	}
 
+	/**
+	 * Returns whether the shot is converged and predicted to land within the target miss radius.
+	 *
+	 * @return {@code true} when ready for {@link EjectCommand} to feed
+	 */
 	public boolean isReadyToLaunch() {
 		return readyToLaunch;
 	}
