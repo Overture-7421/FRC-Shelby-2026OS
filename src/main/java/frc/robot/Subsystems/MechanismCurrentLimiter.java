@@ -1,21 +1,15 @@
 package frc.robot.Subsystems;
 
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
+import com.overture.lib.energy.EnergyBudget;
 import com.overture.lib.motorcontrollers.OverTalonFX;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Shared asynchronous supply-current limiter for multi-motor mechanism subsystems throttled by
- * {@link com.overture.lib.energy.EnergyBudget}.
+ * {@link EnergyBudget}, serialized on {@link EnergyBudget#executeConfigAsync(Runnable)} to prevent
+ * concurrent Phoenix 6 config calls.
  */
 public final class MechanismCurrentLimiter {
-	private static final ExecutorService kExecutor = Executors.newSingleThreadExecutor(r -> {
-		Thread t = new Thread(r, "ShelbyMechanismCurrentLimiter");
-		t.setDaemon(true);
-		return t;
-	});
-
 	private final OverTalonFX[] motors;
 	private final CurrentLimitsConfigs baseLimits;
 	private final double minPerMotorAmps;
@@ -59,7 +53,7 @@ public final class MechanismCurrentLimiter {
 			return;
 		}
 		double perMotor = Math.clamp(totalSubsystemAmps / motors.length, minPerMotorAmps, maxPerMotorAmps);
-		if (Math.abs(perMotor - lastAppliedPerMotorAmps) < 1.0) {
+		if (Math.abs(perMotor - lastAppliedPerMotorAmps) < 2.5) {
 			return;
 		}
 		lastAppliedPerMotorAmps = perMotor;
@@ -70,7 +64,7 @@ public final class MechanismCurrentLimiter {
 				.withSupplyCurrentLimit(perMotor)
 				.withSupplyCurrentLowerLimit(Math.min(perMotor, baseLimits.SupplyCurrentLowerLimit))
 				.withSupplyCurrentLowerTime(baseLimits.SupplyCurrentLowerTime);
-		kExecutor.execute(() -> {
+		EnergyBudget.executeConfigAsync(() -> {
 			for (OverTalonFX motor : motors) {
 				motor.getConfigurator().apply(next, 0.05);
 			}
