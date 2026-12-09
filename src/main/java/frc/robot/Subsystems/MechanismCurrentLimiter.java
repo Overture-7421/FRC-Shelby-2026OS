@@ -1,14 +1,14 @@
 package frc.robot.Subsystems;
 
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
-import com.overture.lib.energy.EnergyBudget;
 import com.overture.lib.motorcontrollers.OverTalonFX;
+import com.overture.lib.utils.HardwareConfigQueue;
 import edu.wpi.first.math.MathUtil;
 
 /**
  * Shared asynchronous supply-current limiter for multi-motor mechanism subsystems throttled by
- * {@link EnergyBudget}, serialized on {@link EnergyBudget#executeConfigAsync(Runnable)} to prevent
- * concurrent Phoenix 6 config calls.
+ * {@link com.overture.lib.energy.EnergyBudget}, serialized on {@link
+ * HardwareConfigQueue#enqueue(Runnable)} to prevent concurrent Phoenix 6 config calls.
  */
 public final class MechanismCurrentLimiter {
 	private final OverTalonFX[] motors;
@@ -65,7 +65,7 @@ public final class MechanismCurrentLimiter {
 				.withSupplyCurrentLimit(perMotor)
 				.withSupplyCurrentLowerLimit(Math.min(perMotor, baseLimits.SupplyCurrentLowerLimit))
 				.withSupplyCurrentLowerTime(baseLimits.SupplyCurrentLowerTime);
-		EnergyBudget.executeConfigAsync(() -> {
+		HardwareConfigQueue.enqueue(() -> {
 			for (OverTalonFX motor : motors) {
 				motor.getConfigurator().apply(next, 0.05);
 			}
