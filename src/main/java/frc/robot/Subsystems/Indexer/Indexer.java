@@ -10,7 +10,7 @@ import com.overture.lib.utils.Logging;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants;
-import frc.robot.Subsystems.MechanismCurrentLimiter;
+import com.overture.lib.energy.MechanismCurrentLimiter;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.filter.Debouncer.DebounceType;
 

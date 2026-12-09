@@ -15,7 +15,7 @@ import com.overture.lib.utils.Logging;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants;
-import frc.robot.Subsystems.MechanismCurrentLimiter;
+import com.overture.lib.energy.MechanismCurrentLimiter;
 
 public class Shooter extends SubsystemBase {
 	protected OverTalonFX shooterMotorLead;
