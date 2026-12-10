@@ -4,14 +4,13 @@
 
 package frc.robot;
 
-import com.overture.lib.robots.OvertureLoop;
+import com.overture.lib.robots.OverRobot;
 import com.overture.lib.tunables.Tunables;
 import com.overture.lib.utils.Logging;
-import edu.wpi.first.wpilibj.TimedRobot;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 
-public class Robot extends TimedRobot {
+public class Robot extends OverRobot {
   private Command m_autonomousCommand;
 
   private final RobotContainer m_robotContainer;
@@ -23,8 +22,7 @@ public class Robot extends TimedRobot {
   }
 
   @Override
-  public void robotPeriodic() {
-    OvertureLoop.run();
+  protected void afterLoop() {
     m_robotContainer.updateTelemetry();
   }
 
