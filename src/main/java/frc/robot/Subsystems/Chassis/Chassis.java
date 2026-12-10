@@ -5,20 +5,24 @@
 package frc.robot.Subsystems.Chassis;
 
 
-import edu.wpi.first.math.MathUtil;
+import com.overture.lib.subsystems.swerve.FieldCorridor;
 import com.overture.lib.subsystems.swerve.ModuleWiring;
 import com.overture.lib.subsystems.swerve.SwerveChassis;
 import com.overture.lib.subsystems.swerve.SwerveChassisConfig;
-import frc.robot.Constants.RobotConstants;
-import java.util.function.DoubleSupplier;
-import edu.wpi.first.wpilibj.PowerDistribution;
+import edu.wpi.first.math.MathUtil;
+import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.geometry.Translation3d;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.util.Units;
+import edu.wpi.first.wpilibj.PowerDistribution;
+import frc.robot.Constants.RobotConstants;
+import java.util.List;
+import java.util.function.DoubleSupplier;
 
 /**
  * Shelby's SDS MK5n R1 drivetrain, configured declaratively from CAD facts via {@link
- * SwerveChassisConfig}, with REV PDH energy budgeting and intake-position-aware center of mass.
+ * SwerveChassisConfig}, with REV PDH energy budgeting, trench corridor assists, and
+ * intake-position-aware center of mass.
  */
 public class Chassis extends SwerveChassis {
 	private static final double kDriveGearRatio = 7.03;
@@ -30,6 +34,8 @@ public class Chassis extends SwerveChassis {
 	private static final double kTrackYInches = 10.875;
 	private static final double kMainBreakerRatingAmps = 120.0;
 	private static final double kIntakeOpenDegrees = 120.0;
+	private static final double kFieldLengthM = 16.541;
+	private static final double kFieldWidthM = 8.069;
 
 	/**
 	 * Constructs Shelby's chassis wired to the REV {@link PowerDistribution} hub and a dynamic
@@ -46,6 +52,19 @@ public class Chassis extends SwerveChassis {
 	/** Constructs Shelby's chassis with a fixed nominal COM and no external PDH (for tests). */
 	public Chassis() {
 		this(null, () -> 0.0);
+	}
+
+	/** Returns the four REBUILT 2026 trench corridors (Blue & Red, left & right). */
+	public static List<FieldCorridor> trenchCorridors() {
+		FieldCorridor blueRight =
+				FieldCorridor.between(
+						new Translation2d(4.02, 0.65), new Translation2d(5.23, 0.65), 0.55, 0.45, 2.8);
+		FieldCorridor blueLeft = blueRight.mirroredAcrossWidth(kFieldWidthM);
+		return List.of(
+				blueRight,
+				blueLeft,
+				blueRight.rotated180(kFieldLengthM, kFieldWidthM),
+				blueLeft.rotated180(kFieldLengthM, kFieldWidthM));
 	}
 
 	/** Shifts robot COM slightly forward and lower as the front intake deploys. */
