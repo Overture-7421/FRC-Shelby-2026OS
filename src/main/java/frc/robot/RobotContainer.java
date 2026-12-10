@@ -140,8 +140,6 @@ public class RobotContainer {
 
 		driver.view().onTrue(chassis.resetHeadingCommand());
 
-		RobotModeTriggers.teleop().whileTrue(chassis.corridorAssist(Chassis.trenchCorridors()));
-
 		RobotModeTriggers.teleop().whileTrue(
 				superstructure.teleopIntakeCommand(driver.leftTrigger(), driver.x()));
 
