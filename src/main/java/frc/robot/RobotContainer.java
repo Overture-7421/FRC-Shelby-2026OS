@@ -113,7 +113,6 @@ public class RobotContainer {
 
 	public void configDriverBindings() {
 		chassis.setDefaultCommand(new DriveCommand(chassis, driver));
-		RobotModeTriggers.teleop().whileTrue(chassis.maintainHeading(() -> driver.getRightX()));
 
 		shooter.setDefaultCommand(shooter.trackVelocity(() -> {
 			double dist = chassis.getEstimatedPose().getTranslation().getDistance(LaunchConstants.getHubPose());
