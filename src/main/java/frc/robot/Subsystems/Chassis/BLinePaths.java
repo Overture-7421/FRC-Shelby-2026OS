@@ -7,43 +7,36 @@ package frc.robot.Subsystems.Chassis;
 import bline.commands.FollowPathV2;
 import bline.following.DriveType;
 import bline.path.Path;
+import com.overture.lib.subsystems.swerve.ChassisState;
+import com.overture.lib.subsystems.swerve.HighRateChassisController;
 import com.overture.lib.utils.AllianceFlip;
-import org.wpilib.math.controller.PIDController;
-import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 
 /**
- * Hands the chassis to BLine and builds the commands that follow its paths.
+ * Hands the chassis to BLine and runs {@link FollowPathV2} at 100 Hz inside {@link
+ * Chassis#followHighRate}.
  */
 public final class BLinePaths {
 	private final Chassis chassis;
 
 	private static final double MinVelocityMetersPerSec = 0.3;
 	private static final double MinVelocityDegPerSec = 20.0;
-	private final FollowPathV2.Builder builder;
+	private static final double kHighRatePeriodSec = 0.01;
 
 	private final Map<String, Path> loadedPaths = new HashMap<>();
 	private boolean warmedUp = false;
 
 	public BLinePaths(Chassis chassis) {
 		this.chassis = chassis;
-
-		builder = new FollowPathV2.Builder(
-				DriveType.SWERVE,
-				chassis,
-				chassis::getEstimatedPose,
-				chassis::resetPose,
-				chassis::getCurrentSpeeds,
-				chassis::setTargetSpeeds,
-				new PIDController(3.5, 0.0, 0.15),
-				new PIDController(6.0, 0.0, 0.3),
-				new PIDController(4.0, 0.0, 0.0))
-				.withDefaultShouldFlip();
 	}
 
 	public Command follow(String pathName) {
@@ -83,8 +76,49 @@ public final class BLinePaths {
 			warmedUp = true;
 		}
 		return Commands.defer(() -> {
-			FollowPathV2 cmd = builder.build(path).withShouldMirror(() -> mirrored);
-			return resetPose ? cmd.withPoseReset() : cmd;
+			AtomicReference<ChassisState> latestState = new AtomicReference<>();
+			AtomicReference<ChassisVelocities> latestOutput =
+					new AtomicReference<>(new ChassisVelocities());
+			AtomicBoolean initialized = new AtomicBoolean(false);
+			AtomicBoolean finished = new AtomicBoolean(false);
+
+			FollowPathV2.Builder builder = new FollowPathV2.Builder(
+					DriveType.SWERVE,
+					chassis,
+					() -> {
+						ChassisState s = latestState.get();
+						return s != null ? s.pose() : chassis.getEstimatedPose();
+					},
+					chassis::resetPose,
+					() -> {
+						ChassisState s = latestState.get();
+						return s != null ? s.measuredSpeeds() : chassis.getCurrentSpeeds();
+					},
+					latestOutput::set,
+					new PIDController(3.5, 0.0, 0.15, kHighRatePeriodSec),
+					new PIDController(6.0, 0.0, 0.3, kHighRatePeriodSec),
+					new PIDController(4.0, 0.0, 0.0, kHighRatePeriodSec))
+					.withDefaultShouldFlip();
+
+			FollowPathV2 base = builder.build(path).withShouldMirror(() -> mirrored);
+			FollowPathV2 cmd = resetPose ? base.withPoseReset() : base;
+
+			return chassis.followHighRate(state -> {
+				latestState.set(state);
+				if (initialized.compareAndSet(false, true)) {
+					cmd.initialize();
+				}
+				cmd.execute();
+				if (cmd.isFinished()) {
+					finished.set(true);
+					return HighRateChassisController.ControlOutput.of(new ChassisVelocities());
+				}
+				return HighRateChassisController.ControlOutput.of(latestOutput.get());
+			}).until(finished::get).finallyDo(interrupted -> {
+				if (initialized.get()) {
+					cmd.end(interrupted);
+				}
+			});
 		}, Set.of(chassis));
 	}
 
@@ -96,9 +130,9 @@ public final class BLinePaths {
 				pose -> {},
 				chassis::getCurrentSpeeds,
 				speeds -> {},
-				new PIDController(3.5, 0.0, 0.15),
-				new PIDController(6.0, 0.0, 0.3),
-				new PIDController(4.0, 0.0, 0.0))
+				new PIDController(3.5, 0.0, 0.15, kHighRatePeriodSec),
+				new PIDController(6.0, 0.0, 0.3, kHighRatePeriodSec),
+				new PIDController(4.0, 0.0, 0.0, kHighRatePeriodSec))
 				.build(path);
 		follower.initialize();
 		follower.execute();
