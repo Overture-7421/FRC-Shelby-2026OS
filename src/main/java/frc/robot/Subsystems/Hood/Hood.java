@@ -2,147 +2,101 @@ package frc.robot.Subsystems.Hood;
 
 import static org.wpilib.units.Units.Degrees;
 import static org.wpilib.units.Units.DegreesPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecondPerSecond;
 import static org.wpilib.units.Units.Volts;
 
-import com.ctre.phoenix6.controls.MotionMagicVoltage;
-import com.ctre.phoenix6.controls.VoltageOut;
-import com.overture.lib.motorcontrollers.OverTalonFX;
-
-import org.wpilib.math.filter.Debouncer;
-import org.wpilib.math.filter.Debouncer.DebounceType;
-import org.wpilib.math.util.Units;
+import com.overture.lib.subsystems.CoastRequest;
+import com.overture.lib.subsystems.NeutralMode;
+import com.overture.lib.subsystems.mechanisms.ArmMechanism;
+import com.overture.lib.subsystems.mechanisms.HomingConfig;
+import com.overture.lib.utils.Logging;
+import frc.robot.Constants;
+import org.wpilib.command2.Command;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Voltage;
-import com.overture.lib.utils.Logging;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.SubsystemBase;
-import frc.robot.Constants;
 
-public class Hood extends SubsystemBase {
-	protected OverTalonFX hoodMotor;
-	private Angle target = Degrees.of(0.0);
-
-	private double positionDegrees = 0.0;
-	private double velocityDegreesPerSecond = 0.0;
-
-	private MotionMagicVoltage motionMagicRequest = new MotionMagicVoltage(0.0)
-			.withEnableFOC(true);
-	private VoltageOut voltageRequest = new VoltageOut(0.0);
-
-	private boolean homed = false;
-	private final Debouncer touchingDebouncer = new Debouncer(HoodConstants.Control.HomingSettleTime,
-			DebounceType.RISING);
-
-
-	private int multiplier = 0;
-	private final double manualOffset = 1.0;
-	
+/**
+ * Shelby's adjustable shooter hood built on OvertureLib's {@link ArmMechanism} with velocity-settled
+ * hard-stop homing, pre-homing closed-loop lockout, live trim offsets, and disabled auto-coasting.
+ */
+public class Hood extends ArmMechanism {
 	public Hood() {
-		hoodMotor = new OverTalonFX(HoodConstants.motorConfig(), HoodConstants.motorCanId,
-				Constants.RobotConstants.rio);
-
+		super(
+				Config.builder("Hood", HoodConstants.motorCanId, Constants.RobotConstants.rio)
+						.gearRatio(HoodConstants.SensorToMechanismRatio)
+						.inverted(true)
+						.neutralMode(NeutralMode.BRAKE)
+						.coastRequest(CoastRequest.AUTOMATIC)
+						.gravityCompensation(false)
+						.rangeDegrees(0.0, HoodConstants.States.Max.in(Degrees))
+						.toleranceDegrees(HoodConstants.Control.AcceptedError.in(Degrees))
+						.pid(HoodConstants.Control.kP, 0.0, 0.0)
+						.feedforward(0.0, HoodConstants.Control.kV)
+						.motionMagic(
+								HoodConstants.Control.CruiseVelocity.in(RotationsPerSecond),
+								HoodConstants.Control.AccelerationLimit.in(RotationsPerSecondPerSecond))
+						.currentLimitsAmps(60.0, 20.0)
+						.minSupplyCurrentPerMotorAmps(10.0)
+						.homing(
+								HomingConfig.velocitySettled(
+												HoodConstants.Control.HomingVoltage.in(Volts),
+												HoodConstants.Control.HomingSpeedThreshold.in(DegreesPerSecond),
+												HoodConstants.Control.HomingSettleTime,
+												HoodConstants.Control.HomedPosition.in(Degrees))
+										.withRequireHomingBeforeClosedLoop(true))
+						.build());
 	}
 
 	public Command setPosition(Angle position) {
-		return run(() -> {
-			setMotor(position);
-		}).until(() -> isAtTarget());
+		return run(() -> setMotor(position)).until(this::isAtTarget);
 	}
 
 	// A setPosition that never ends, for the default command
 	public Command holdPosition(Angle position) {
-		return run(() -> {
-			setMotor(position);
-		});
+		return run(() -> setMotor(position));
 	}
 
 	public void setMotor(Angle position) {
-		Angle estimatedAngle = position.plus(Degrees.of(manualOffset * multiplier));
-		if (estimatedAngle.gt(HoodConstants.States.Max)) {
-			target = HoodConstants.States.Max;
-		} else if (estimatedAngle.lt(HoodConstants.States.Min)) {
-			target = HoodConstants.States.Min;
-		} else {
-			target = estimatedAngle;
-		}
-
-		if (homed) {
-			hoodMotor.setControl(motionMagicRequest.withPosition(target));
-		}
+		double deg =
+				Math.clamp(
+						position.in(Degrees),
+						HoodConstants.States.Min.in(Degrees),
+						HoodConstants.States.Max.in(Degrees));
+		setTargetDegrees(deg);
 	}
 
-	private void setVoltage(Voltage volts) {
-		hoodMotor.setControl(voltageRequest.withOutput(volts));
-	}
-
-	public Command setVoltageCommand(Voltage volts){
-		return runOnce(() -> setVoltage(volts));
+	public Command setVoltageCommand(Voltage volts) {
+		return runOnce(() -> setVoltage(volts.in(Volts)));
 	}
 
 	public double getTarget() {
-		return target.in(Degrees);
+		return getTargetDegrees();
 	}
 
 	public double getPosition() {
-		return positionDegrees;
+		return getAngleDegrees();
 	}
 
 	public double getVelocity() {
-		return velocityDegreesPerSecond;
+		return getVelocityDegreesPerSec();
 	}
 
 	public double getError() {
 		return Math.abs(getTarget() - getPosition());
 	}
 
-	public boolean isHomed() {
-		return homed;
-	}
-
-	public boolean isAtTarget() {
-		return homed && (getError() < HoodConstants.Control.AcceptedError.in(Degrees));
-	}
-
-	private boolean isHome() {
-		return touchingDebouncer.calculate(
-				Math.abs(getVelocity()) < HoodConstants.Control.HomingSpeedThreshold.in(DegreesPerSecond));
-	}
-
 	public Command HoodHoming() {
-		return runOnce(() -> {
-			homed = false;
-			touchingDebouncer.calculate(false);
-		}).andThen(run(() -> {
-			setVoltage(Volts.of(HoodConstants.Control.HomingVoltage.in(Volts)));
-		}).until(() -> isHome())).finallyDo((interrupted) -> {
-			setVoltage(Volts.of(0.0));
-			if (!interrupted) {
-				hoodMotor.setPosition(HoodConstants.Control.HomedPosition);
-				homed = true;
-			}
-		});
+		return homeCommand();
 	}
 
-	private void addOffset(int addedOffset){
-		multiplier = multiplier + addedOffset ;
-	}
-
-	public Command AddOffset(int addedOffset){
-		return runOnce(() -> {
-			addOffset(addedOffset);
-		});
+	public Command AddOffset(int addedOffset) {
+		return runOnce(() -> addOffsetDegrees(addedOffset));
 	}
 
 	public void updateTelemetry() {
 		Logging.logBoolean("/Subsystems/Hood/AtTarget", isAtTarget(), Logging.Destination.LOG_ONLY);
 		Logging.logDouble("/Subsystems/Hood/Velocity", getVelocity(), "deg/s", Logging.Destination.LOG_ONLY);
-		Logging.logBoolean("/Subsystems/Hood/Homed", homed, Logging.Destination.LOG_ONLY);
+		Logging.logBoolean("/Subsystems/Hood/Homed", isHomed(), Logging.Destination.LOG_ONLY);
 	}
-
-	@Override
-	public void periodic() {
-		positionDegrees = Units.rotationsToDegrees(hoodMotor.getPosition().getValueAsDouble());
-		velocityDegreesPerSecond = Units.rotationsToDegrees(hoodMotor.getVelocity().getValueAsDouble());
-	}
-
 }

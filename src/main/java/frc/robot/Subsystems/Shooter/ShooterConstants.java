@@ -1,21 +1,12 @@
 package frc.robot.Subsystems.Shooter;
 
-import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
-import com.ctre.phoenix6.configs.FeedbackConfigs;
-import com.ctre.phoenix6.configs.MotionMagicConfigs;
-import com.ctre.phoenix6.configs.MotorOutputConfigs;
-import com.ctre.phoenix6.configs.Slot0Configs;
-import com.ctre.phoenix6.configs.TalonFXConfiguration;
-import com.ctre.phoenix6.configs.VoltageConfigs;
-import com.ctre.phoenix6.signals.InvertedValue;
-import com.ctre.phoenix6.signals.NeutralModeValue;
+import static org.wpilib.units.Units.*;
 
+import org.wpilib.units.AngularAccelerationUnit;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Velocity;
 import org.wpilib.units.measure.Voltage;
-import org.wpilib.units.AngularAccelerationUnit;
-import static org.wpilib.units.Units.*;
 
 public class ShooterConstants {
 
@@ -50,35 +41,4 @@ public class ShooterConstants {
 	public static int MotorCanId2 = 26; // Bottom left
 	public static int MotorCanId3 = 27; // Top right
 	public static int MotorCanId4 = 28; // Bottom right
-
-	public static TalonFXConfiguration motorConfig() {
-		return new TalonFXConfiguration()
-				.withCurrentLimits(
-						new CurrentLimitsConfigs()
-								.withStatorCurrentLimitEnable(true)
-								// Recovery torque after a fuel hit. Peaks were 41 to 48 A at 60, Oct 14 logs
-								.withStatorCurrentLimit(80)
-								.withSupplyCurrentLimitEnable(true)
-								.withSupplyCurrentLimit(35))
-				.withVoltage(
-						new VoltageConfigs()
-								.withPeakForwardVoltage(12)
-								.withPeakReverseVoltage(0)) // The flywheel never spins backwards
-				.withMotorOutput(
-						new MotorOutputConfigs()
-								.withInverted(InvertedValue.Clockwise_Positive)
-								.withNeutralMode(NeutralModeValue.Coast))
-				.withFeedback(
-						new FeedbackConfigs()
-								.withSensorToMechanismRatio(Control.SensorToMechanismRatio))
-				.withSlot0(
-						new Slot0Configs()
-								.withKP(Control.kP)
-								.withKV(Control.kV))
-				.withMotionMagic(
-						new MotionMagicConfigs()
-								.withMotionMagicCruiseVelocity(Control.CruiseVelocity)
-								.withMotionMagicAcceleration(Control.AccelerationLimit)
-								.withMotionMagicJerk(Control.JerkLimit));
-	}
 }

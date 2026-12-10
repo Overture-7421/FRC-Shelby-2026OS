@@ -100,15 +100,14 @@ public class RobotContainer {
 		configureAutos();
 	}
 
-	/** Registers priority-tiered mechanism consumers with the chassis's whole-robot {@link EnergyBudget}. */
+	/** Registers all mechanisms in priority order with the chassis's whole-robot {@link EnergyBudget}. */
 	private void registerEnergyConsumers() {
 		EnergyBudget budget = chassis.getEnergyBudget();
-		budget.registerConsumer(
-				"Shooter", EnergyBudget.kPriorityCritical, 60.0, 140.0, shooter::setSupplyCurrentLimitAmps);
-		budget.registerConsumer(
-				"Indexer", EnergyBudget.kPriorityAuxiliary, 40.0, 160.0, indexer::setSupplyCurrentLimitAmps);
-		budget.registerConsumer(
-				"Rollers", EnergyBudget.kPriorityDrivetrain + 5, 20.0, 80.0, roller::setSupplyCurrentLimitAmps);
+		shooter.registerWithEnergyBudget(budget, EnergyBudget.kPriorityCritical);
+		hood.registerWithEnergyBudget(budget, EnergyBudget.kPriorityCritical);
+		pivot.registerWithEnergyBudget(budget, EnergyBudget.kPriorityAuxiliary);
+		indexer.registerWithEnergyBudget(budget, EnergyBudget.kPriorityAuxiliary);
+		roller.registerWithEnergyBudget(budget, EnergyBudget.kPriorityDrivetrain + 5);
 	}
 
 	public void configDriverBindings() {
@@ -140,6 +139,8 @@ public class RobotContainer {
 		indexer.setDefaultCommand(indexer.preloadShooter());
 
 		driver.view().onTrue(chassis.resetHeadingCommand());
+
+		RobotModeTriggers.teleop().whileTrue(chassis.corridorAssist(Chassis.trenchCorridors()));
 
 		RobotModeTriggers.teleop().whileTrue(
 				superstructure.teleopIntakeCommand(driver.leftTrigger(), driver.x()));

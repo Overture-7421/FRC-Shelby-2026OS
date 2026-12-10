@@ -1,15 +1,8 @@
 package frc.robot.Subsystems.Intake.Rollers;
 
-import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
-import com.ctre.phoenix6.configs.FeedbackConfigs;
-import com.ctre.phoenix6.configs.MotorOutputConfigs;
-import com.ctre.phoenix6.configs.TalonFXConfiguration;
-import com.ctre.phoenix6.configs.VoltageConfigs;
-import com.ctre.phoenix6.signals.InvertedValue;
-import com.ctre.phoenix6.signals.NeutralModeValue;
+import static org.wpilib.units.Units.*;
 
 import org.wpilib.units.measure.Voltage;
-import static org.wpilib.units.Units.*;
 
 public class RollerConstants {
 
@@ -23,26 +16,4 @@ public class RollerConstants {
 	public static int MotorCanId2 = 31; // Left, follows the leader inverted
 
 	public static final double GearRatio = 1.0;
-
-	public static TalonFXConfiguration motorConfig() {
-		return new TalonFXConfiguration()
-				.withCurrentLimits(
-						new CurrentLimitsConfigs()
-								.withStatorCurrentLimitEnable(true)
-								.withStatorCurrentLimit(100)
-								.withSupplyCurrentLimitEnable(true)
-								.withSupplyCurrentLimit(40))
-				.withVoltage(
-						new VoltageConfigs()
-								.withPeakForwardVoltage(12)
-								.withPeakReverseVoltage(-12))
-				.withMotorOutput(
-						new MotorOutputConfigs()
-								.withInverted(InvertedValue.Clockwise_Positive)
-								.withNeutralMode(NeutralModeValue.Coast))
-				.withFeedback(
-						new FeedbackConfigs()
-								.withSensorToMechanismRatio(GearRatio));
-	}
-
 }

@@ -1,131 +1,85 @@
 package frc.robot.Subsystems.Shooter;
 
-import static org.wpilib.units.Units.RevolutionsPerSecond;
 import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecondPerSecond;
+import static org.wpilib.units.Units.Volts;
 
+import com.overture.lib.subsystems.NeutralMode;
+import com.overture.lib.subsystems.mechanisms.FlywheelMechanism;
+import com.overture.lib.utils.Logging;
+import frc.robot.Constants;
 import java.util.function.Supplier;
-
-import com.ctre.phoenix6.controls.MotionMagicVelocityVoltage;
-import com.ctre.phoenix6.controls.VoltageOut;
-import com.overture.lib.motorcontrollers.OverTalonFX;
-
+import org.wpilib.command2.Command;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Voltage;
-import com.overture.lib.utils.Logging;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.SubsystemBase;
-import frc.robot.Constants;
-import com.overture.lib.energy.MechanismCurrentLimiter;
 
-public class Shooter extends SubsystemBase {
-	protected OverTalonFX shooterMotorLead;
-	protected OverTalonFX shooterMotor2;
-	protected OverTalonFX shooterMotor3;
-	protected OverTalonFX shooterMotor4;
-	private final MechanismCurrentLimiter currentLimiter;
-
-	private AngularVelocity target = RotationsPerSecond.of(0.0);
-
-	private double velocityRps = 0.0;
-
-	private VoltageOut voltageRequest = new VoltageOut(0.0);
-	private MotionMagicVelocityVoltage velocityRequest = new MotionMagicVelocityVoltage(0.0)
-			.withEnableFOC(true);
-
-
-	private int multiplier = 0;
-	private final double manualOffset = 1.0;
-
+/**
+ * Shelby's 4-motor hooded shooter flywheel built on OvertureLib's {@link FlywheelMechanism} with
+ * acceleration-ramped Motion Magic velocity control, coast-only reverse protection, live trim
+ * offsets, and automatic {@code EnergyBudget} current reporting.
+ */
+public class Shooter extends FlywheelMechanism {
 	public Shooter() {
-		shooterMotorLead = new OverTalonFX(ShooterConstants.motorConfig(), ShooterConstants.leaderCanId,
-				Constants.RobotConstants.rio);
-		shooterMotor2 = new OverTalonFX(ShooterConstants.motorConfig(), ShooterConstants.MotorCanId2, Constants.RobotConstants.rio);
-		shooterMotor3 = new OverTalonFX(ShooterConstants.motorConfig(), ShooterConstants.MotorCanId3, Constants.RobotConstants.rio);
-		shooterMotor4 = new OverTalonFX(ShooterConstants.motorConfig(), ShooterConstants.MotorCanId4, Constants.RobotConstants.rio);
-
-
-		// One linkage for all four. The right motors are mounted mirrored, they follow
-		// opposed or they fight the shaft (bottom right read negative on the robot)
-		shooterMotor2.setFollow(ShooterConstants.leaderCanId, false);
-		shooterMotor3.setFollow(ShooterConstants.leaderCanId, true);
-		shooterMotor4.setFollow(ShooterConstants.leaderCanId, true);
-		currentLimiter = new MechanismCurrentLimiter(
-				ShooterConstants.motorConfig().CurrentLimits, 15.0, 35.0,
-				shooterMotorLead, shooterMotor2, shooterMotor3, shooterMotor4);
-	}
-
-	/**
-	 * Asynchronously updates the 4-motor shooter supply-current cap for {@code EnergyBudget}.
-	 *
-	 * @param totalSubsystemAmps total supply current allowance for all 4 shooter motors, in amps
-	 */
-	public void setSupplyCurrentLimitAmps(double totalSubsystemAmps) {
-		currentLimiter.applyTotalLimitAmps(totalSubsystemAmps);
+		super(
+				Config.builder("Shooter", ShooterConstants.leaderCanId, Constants.RobotConstants.rio)
+						// One linkage for all four. The right motors are mounted mirrored, they follow
+						// opposed or they fight the shaft (bottom right read negative on the robot).
+						.addFollower(ShooterConstants.MotorCanId2, false)
+						.addFollower(ShooterConstants.MotorCanId3, true)
+						.addFollower(ShooterConstants.MotorCanId4, true)
+						.gearRatio(ShooterConstants.Control.SensorToMechanismRatio)
+						.inverted(true)
+						.neutralMode(NeutralMode.COAST)
+						.useMotionMagicVelocity(true)
+						.motionMagic(
+								0.0,
+								ShooterConstants.Control.AccelerationLimit.in(RotationsPerSecondPerSecond))
+						.pid(ShooterConstants.Control.kP, 0.0, 0.0)
+						.feedforward(0.0, ShooterConstants.Control.kV)
+						.idleVelocityRps(ShooterConstants.IdleSpeed.in(RotationsPerSecond))
+						.toleranceRps(ShooterConstants.Control.AcceptedError.in(RotationsPerSecond))
+						.currentLimitsAmps(80.0, 35.0)
+						.minSupplyCurrentPerMotorAmps(15.0)
+						// The flywheel never brakes backwards.
+						.customizeTalonConfig(cfg -> cfg.Voltage.withPeakReverseVoltage(0.0))
+						.build());
 	}
 
 	public Command setVoltage(Voltage volts) {
-		return runOnce(() -> shooterMotorLead.setControl(voltageRequest.withOutput(volts)));
+		return runOnce(() -> setVoltage(volts.in(Volts)));
 	}
 
 	public Command setVelocity(AngularVelocity rps) {
-		return run(() -> {
-			setMotor(rps);
-		}).until(() -> isAtTarget());
+		return run(() -> setMotor(rps)).until(this::isAtTarget);
 	}
 
 	public Command trackVelocity(Supplier<AngularVelocity> rps) {
-		return run(() -> {
-			setMotor(rps.get());
-		});
+		return run(() -> setMotor(rps.get()));
 	}
 
 	public void setMotor(AngularVelocity rps) {
-		target = rps.plus(RevolutionsPerSecond.of(manualOffset * multiplier));
-
-		shooterMotorLead.setControl(velocityRequest.withVelocity(target));
-	}
-
-	// Lets the wheel coast down. Called when a launch ends, the shooter has no
-	// default command that would do it
-	public void stop() {
-		target = RotationsPerSecond.of(0.0);
-		shooterMotorLead.setControl(voltageRequest.withOutput(ShooterConstants.OffVoltage));
+		setTargetVelocityRps(rps.in(RotationsPerSecond));
 	}
 
 	public double getTarget() {
-		return target.in(RotationsPerSecond);
+		return getTargetRps();
 	}
 
 	public double getVelocity() {
-		return velocityRps;
-	}
-
-	public boolean isAtTarget() {
-		return (Math.abs(getTarget() - getVelocity()) < ShooterConstants.Control.AcceptedError.in(RotationsPerSecond));
+		return getVelocityRps();
 	}
 
 	public boolean isNearTarget() {
-		return (Math.abs(getTarget() - getVelocity()) < ShooterConstants.Control.FeedingError.in(RotationsPerSecond));
+		return Math.abs(getTarget() - getVelocity())
+				< ShooterConstants.Control.FeedingError.in(RotationsPerSecond);
 	}
 
-	private void addOffset(int addedOffset){
-		multiplier = multiplier + addedOffset ;
-	}
-
-	public Command AddOffset(int addedOffset){
-		return runOnce(() -> {
-			addOffset(addedOffset);
-		});
+	public Command AddOffset(int addedOffset) {
+		return runOnce(() -> addOffsetRps(addedOffset));
 	}
 
 	public void updateTelemetry() {
 		Logging.logDouble("/Subsystems/Shooter/Velocity", getVelocity(), "rps", Logging.Destination.LOG_ONLY);
 		Logging.logDouble("/Subsystems/Shooter/Target", getTarget(), "rps", Logging.Destination.LOG_ONLY);
 	}
-
-	@Override
-	public void periodic() {
-		velocityRps = shooterMotorLead.getVelocity().getValueAsDouble();
-	}
-
 }

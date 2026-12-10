@@ -2,69 +2,50 @@ package frc.robot.Subsystems.Intake.Rollers;
 
 import static org.wpilib.units.Units.Volts;
 
-import com.ctre.phoenix6.controls.VoltageOut;
-import com.overture.lib.motorcontrollers.OverTalonFX;
-
-import org.wpilib.units.measure.Voltage;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.SubsystemBase;
+import com.overture.lib.subsystems.NeutralMode;
+import com.overture.lib.subsystems.mechanisms.RollerMechanism;
 import frc.robot.Constants;
-import com.overture.lib.energy.MechanismCurrentLimiter;
+import org.wpilib.command2.Command;
+import org.wpilib.units.measure.Voltage;
 
-public class Roller extends SubsystemBase{
-    
-    protected OverTalonFX rollerLeadMotor;
-    protected OverTalonFX rollerSlaveMotor;
-    private final MechanismCurrentLimiter currentLimiter;
-    private Voltage target = Volts.of(0.0);
-    
-    protected final VoltageOut voltageRequest = new VoltageOut(0.0);
+/**
+ * Shelby's 2-motor intake rollers built on OvertureLib's {@link RollerMechanism} with automatic
+ * {@code EnergyBudget} current reporting and health alerts.
+ */
+public class Roller extends RollerMechanism {
+	private Voltage target = Volts.of(0.0);
 
-    public Roller(){
-        rollerLeadMotor = new OverTalonFX(RollerConstants.motorConfig(), RollerConstants.motorCanId, Constants.RobotConstants.rio);
-        rollerSlaveMotor = new OverTalonFX(RollerConstants.motorConfig(), RollerConstants.MotorCanId2, Constants.RobotConstants.rio);
+	public Roller() {
+		super(
+				Config.builder("Rollers", RollerConstants.motorCanId, Constants.RobotConstants.rio)
+						.addFollower(RollerConstants.MotorCanId2, true)
+						.gearRatio(RollerConstants.GearRatio)
+						.inverted(true)
+						.neutralMode(NeutralMode.COAST)
+						.currentLimitsAmps(100.0, 40.0)
+						.minSupplyCurrentPerMotorAmps(10.0)
+						.build());
+	}
 
-        rollerSlaveMotor.setFollow(RollerConstants.motorCanId, true);
-        currentLimiter = new MechanismCurrentLimiter(
-                RollerConstants.motorConfig().CurrentLimits, 10.0, 40.0,
-                rollerLeadMotor, rollerSlaveMotor);
-    }
+	// Drives the motor straight away, for commands that move the rollers every loop
+	public void setTarget(Voltage targetSetter) {
+		target = targetSetter;
+		setVoltage(targetSetter.in(Volts));
+	}
 
-    /**
-     * Asynchronously updates the 2-motor roller supply-current cap for {@code EnergyBudget}.
-     *
-     * @param totalSubsystemAmps total supply current allowance for both roller motors, in amps
-     */
-    public void setSupplyCurrentLimitAmps(double totalSubsystemAmps) {
-        currentLimiter.applyTotalLimitAmps(totalSubsystemAmps);
-    }
+	public double getTarget() {
+		return target.baseUnitMagnitude();
+	}
 
-    // Drives the motor straight away, for commands that move the rollers every loop
-    public void setTarget(Voltage targetSetter){
-        target = targetSetter;
-        rollerLeadMotor.setControl(voltageRequest.withOutput(target));
-    }
-
-    public double getTarget(){
-        return target.baseUnitMagnitude();
-    }
-
-    public Command setVoltage(Voltage volts){
-        return runOnce(() -> {
-            setTarget(volts);
-        });
-    }
+	public Command setVoltage(Voltage volts) {
+		return runOnce(() -> setTarget(volts));
+	}
 
 	public double getVoltage() {
-		return rollerLeadMotor.getMotorVoltage().getValueAsDouble();
+		return getAppliedVoltage();
 	}
 
-    public double getVelocity(){
-        return rollerLeadMotor.getVelocity().getValueAsDouble();
-    }
-
-	@Override
-	public void periodic() {
+	public double getVelocity() {
+		return getVelocityRps();
 	}
-
 }

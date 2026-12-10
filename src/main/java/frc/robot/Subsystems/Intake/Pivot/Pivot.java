@@ -1,100 +1,90 @@
 package frc.robot.Subsystems.Intake.Pivot;
 
 import static org.wpilib.units.Units.Degrees;
+import static org.wpilib.units.Units.Rotations;
+import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecondPerSecond;
 
-import com.ctre.phoenix6.configs.MotionMagicConfigs;
-import com.ctre.phoenix6.controls.MotionMagicVoltage;
-import com.ctre.phoenix6.hardware.CANcoder;
-import com.overture.lib.motorcontrollers.OverTalonFX;
-
-import org.wpilib.math.util.Units;
-import org.wpilib.units.measure.Angle;
+import com.ctre.phoenix6.signals.SensorDirectionValue;
+import com.overture.lib.sensors.CanCoderConfig;
+import com.overture.lib.subsystems.CoastRequest;
+import com.overture.lib.subsystems.NeutralMode;
+import com.overture.lib.subsystems.mechanisms.AbsoluteEncoderConfig;
+import com.overture.lib.subsystems.mechanisms.ArmMechanism;
 import com.overture.lib.utils.Logging;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants;
+import org.wpilib.command2.Command;
+import org.wpilib.units.measure.Angle;
 
-public class Pivot extends SubsystemBase {
-	protected OverTalonFX pivotMotor;
-	protected CANcoder pivotCC;
-
-	private Angle target = Degrees.of(0.0);
-
-	private double positionDegrees = 0.0;
-
-	private MotionMagicVoltage motionMagicRequest = new MotionMagicVoltage(0.0)
-			.withEnableFOC(true);
-
-	private boolean slowLimits = false;
-
+/**
+ * Shelby's fused-CANcoder intake pivot built on OvertureLib's {@link ArmMechanism}, using
+ * non-blocking Dynamic Motion Magic ({@link #setTargetDegreesSlow}) for slow hopper compression
+ * instead of runtime blocking CAN config writes.
+ */
+public class Pivot extends ArmMechanism {
 	public Pivot() {
-		pivotMotor = new OverTalonFX(PivotConstants.motorConfig(), PivotConstants.motorCanId,
-				Constants.RobotConstants.rio);
-		pivotCC = new CANcoder(PivotConstants.CCCanId, Constants.RobotConstants.rio);
-		pivotCC.getConfigurator().apply(PivotConstants.CCConfig());
+		super(
+				Config.builder("Pivot", PivotConstants.motorCanId, Constants.RobotConstants.rio)
+						.gearRatio(PivotConstants.RotorToSensorRatio)
+						.inverted(true)
+						.neutralMode(NeutralMode.BRAKE)
+						.coastRequest(CoastRequest.AUTOMATIC)
+						.gravityCompensation(false)
+						.rangeDegrees(0.0, 125.0)
+						.toleranceDegrees(PivotConstants.Control.AcceptedError.in(Degrees))
+						.pid(PivotConstants.Control.kP, 0.0, 0.0)
+						.feedforward(0.0, PivotConstants.Control.kV)
+						.motionMagic(
+								PivotConstants.Control.CruiseVelocity.in(RotationsPerSecond),
+								PivotConstants.Control.AccelerationLimit.in(RotationsPerSecondPerSecond))
+						.currentLimitsAmps(75.0, 30.0)
+						.minSupplyCurrentPerMotorAmps(15.0)
+						.absoluteEncoder(
+								AbsoluteEncoderConfig.fused(
+										buildCanCoderConfig(), PivotConstants.RotorToSensorRatio, 1.0))
+						.build());
+	}
 
+	private static CanCoderConfig buildCanCoderConfig() {
+		CanCoderConfig cfg = new CanCoderConfig();
+		cfg.CanCoderId = PivotConstants.CCCanId;
+		cfg.SensorDirection = SensorDirectionValue.Clockwise_Positive;
+		cfg.Offset = PivotConstants.Control.EncoderOffSet.in(Rotations);
+		return cfg;
 	}
 
 	public Command setPosition(Angle position) {
-		return run(() -> {
-			setMotor(position);
-		}).until(() -> isAtTarget());
+		return run(() -> setMotor(position)).until(this::isAtTarget);
 	}
 
 	public Command setPositionSlow(Angle position) {
-		return run(() -> {
-			setMotorSlow(position);
-		}).until(() -> isAtTarget());
+		return run(() -> setMotorSlow(position)).until(this::isAtTarget);
 	}
 
 	public void setMotor(Angle position) {
-		applyLimits(false);
-		target = position;
-		pivotMotor.setControl(motionMagicRequest.withPosition(target));
+		setTargetDegrees(position.in(Degrees));
 	}
 
 	public void setMotorSlow(Angle position) {
-		applyLimits(true);
-		target = position;
-		pivotMotor.setControl(motionMagicRequest.withPosition(target));
-	}
-
-	private void applyLimits(boolean slow) {
-		if (slow == slowLimits) {
-			return;
-		}
-		slowLimits = slow;
-		double speedScale = slow ? PivotConstants.Control.CompressSpeedScale : 1.0;
-		double accelScale = slow ? PivotConstants.Control.CompressAccelScale : 1.0;
-		pivotMotor.getConfigurator().apply(new MotionMagicConfigs()
-				.withMotionMagicCruiseVelocity(PivotConstants.Control.CruiseVelocity.times(speedScale))
-				.withMotionMagicAcceleration(PivotConstants.Control.AccelerationLimit.times(accelScale))
-				.withMotionMagicJerk(PivotConstants.Control.JerkLimit));
+		setTargetDegreesSlow(
+				position.in(Degrees),
+				PivotConstants.Control.CompressSpeedScale,
+				PivotConstants.Control.CompressAccelScale);
 	}
 
 	public double getTarget() {
-		return target.in(Degrees);
+		return getTargetDegrees();
 	}
 
 	public double getPosition() {
-		return positionDegrees;
+		return getAngleDegrees();
 	}
 
 	public double getError() {
 		return Math.abs(getTarget() - getPosition());
 	}
 
-	public boolean isAtTarget() {
-		return (getError() < PivotConstants.Control.AcceptedError.in(Degrees));
-	}
-
 	public void updateTelemetry() {
 		Logging.logBoolean("/Subsystems/Pivot/AtTarget", isAtTarget(), Logging.Destination.LOG_ONLY);
 	}
-
-	@Override
-	public void periodic() {
-		positionDegrees = Units.rotationsToDegrees(pivotMotor.getPosition().getValueAsDouble());
-	}
-
 }
