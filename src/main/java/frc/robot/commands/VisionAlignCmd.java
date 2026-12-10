@@ -162,7 +162,6 @@ public class VisionAlignCmd extends Command {
 	public void end(boolean interrupted) {
 		readyToLaunch = false;
 		Logging.logBoolean("/LaunchCommand/ReadyToLaunch", readyToLaunch, Logging.Destination.BOTH);
-		shooter.stop();
 	}
 
 	@Override

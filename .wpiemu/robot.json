@@ -906,8 +906,8 @@
         "turretValue": "position",
         "turretGain": 1.0,
         "turretYawOffsetRad": 0.0,
-        "exitSpeedJitter": 0.06,
-        "aimJitterRad": 0.04,
+        "exitSpeedJitter": 0.02,
+        "aimJitterRad": 0.015,
         "inheritRobotVelocity": true,
         "parallelBalls": 4
       },
