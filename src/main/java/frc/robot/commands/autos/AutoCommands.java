@@ -4,16 +4,12 @@
 
 package frc.robot.commands.autos;
 
-import static org.wpilib.units.Units.Degrees;
 import static org.wpilib.units.Units.RotationsPerSecond;
 
-import com.overture.lib.utils.AllianceFlip;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
-import org.wpilib.math.geometry.Pose2d;
 import frc.robot.Subsystems.Chassis.Chassis;
 import frc.robot.Subsystems.Hood.Hood;
-import frc.robot.Subsystems.Hood.HoodConstants;
 import frc.robot.Subsystems.Indexer.Indexer;
 import frc.robot.Subsystems.Intake.Pivot.Pivot;
 import frc.robot.Subsystems.Intake.Pivot.PivotConstants;
@@ -112,43 +108,25 @@ public final class AutoCommands {
 				.withTimeout(seconds);
 	}
 
-	/** Returns true when the robot is inside or near any overhead trench arm (blue or red). */
-	public static boolean isInTrench(Pose2d pose) {
-		double x = pose.getX();
-		double y = pose.getY();
-		boolean inTrenchBandY = y < 1.50 || y > (AllianceFlip.getFieldWidth() - 1.50);
-		boolean inBlueTrenchX = x >= 3.50 && x <= 5.75;
-		boolean inRedTrenchX = x >= (AllianceFlip.getFieldLength() - 5.75)
-				&& x <= (AllianceFlip.getFieldLength() - 3.50);
-		return inTrenchBandY && (inBlueTrenchX || inRedTrenchX);
-	}
-
 	/**
-	 * Drives a path with the intake out and the rollers in, keeping the flywheel at live hub speed
-	 * and pre-positioning the hood to the live hub angle whenever clear of the trench.
+	 * Drives a path with the intake out and the rollers in, then rollers off. The
+	 * pivot stays out, the next launch closes it. Meanwhile the hood homes if it has
+	 * not since boot.
+	 *
+	 * <p>
+	 * The homing has to be here: an auto is one group and it holds the hood for its
+	 * whole life, so the hood default command that homes in teleop never runs in auto.
+	 *
+	 * @param path the path command to drive while intaking
+	 * @return the command
 	 */
 	public Command intakeAlong(Command path) {
-		Command hoodPrep = homeHood().andThen(hood.run(() -> {
-			Pose2d pose = chassis.getEstimatedPose();
-			if (isInTrench(pose)) {
-				hood.setMotor(HoodConstants.States.Close);
-			} else {
-				double dist = pose.getTranslation().getDistance(LaunchConstants.getHubPose());
-				hood.setMotor(Degrees.of(LaunchConstants.DistanceToHoodForHub.get(dist)));
-			}
-		}));
-		Command flywheelPrep = shooter.trackVelocity(() -> {
-			double dist = chassis.getEstimatedPose().getTranslation().getDistance(LaunchConstants.getHubPose());
-			return RotationsPerSecond.of(
-					LaunchConstants.DistanceToShooterForHub.get(dist) * hubMulti.getAsDouble());
-		});
 		return Commands.deadline(
 				path,
 				Commands.parallel(
 						pivot.setPosition(PivotConstants.States.Open),
 						roller.setVoltage(RollerConstants.IntakingVoltage)),
-				hoodPrep,
-				flywheelPrep)
+				homeHood())
 				.andThen(roller.setVoltage(RollerConstants.OffVoltage));
 	}
 

@@ -38,7 +38,6 @@ import frc.robot.Subsystems.Chassis.Chassis;
 import frc.robot.Subsystems.Hood.Hood;
 import frc.robot.Subsystems.Hood.HoodConstants;
 import frc.robot.Subsystems.Indexer.Indexer;
-import frc.robot.commands.LaunchConstants;
 import frc.robot.Subsystems.Intake.Pivot.Pivot;
 import frc.robot.Subsystems.Intake.Pivot.PivotConstants;
 import frc.robot.Subsystems.Intake.Rollers.Roller;
@@ -113,26 +112,13 @@ public class RobotContainer {
 	public void configDriverBindings() {
 		chassis.setDefaultCommand(new DriveCommand(chassis, driver));
 
-		shooter.setDefaultCommand(shooter.trackVelocity(() -> {
-			double dist = chassis.getEstimatedPose().getTranslation().getDistance(LaunchConstants.getHubPose());
-			return org.wpilib.units.Units.RotationsPerSecond.of(
-					LaunchConstants.DistanceToShooterForHub.get(dist) * getShooterMulti(LaunchModes.HUB));
-		}));
+		// Between launches the shooter idles at a fixed speed, so a launch only adds
+		// the last part of the spin-up. Tracking the hub distance here instead cost
+		// twice the battery, Oct 31 logs.
+		shooter.setDefaultCommand(shooter.trackVelocity(() -> ShooterConstants.IdleSpeed));
 
 		hood.setDefaultCommand(
-				Commands.either(
-						hood.run(() -> {
-							Pose2d pose = chassis.getEstimatedPose();
-							if (AutoCommands.isInTrench(pose)) {
-								hood.setMotor(HoodConstants.States.Close);
-							} else {
-								double dist = pose.getTranslation().getDistance(LaunchConstants.getHubPose());
-								hood.setMotor(org.wpilib.units.Units.Degrees.of(
-										LaunchConstants.DistanceToHoodForHub.get(dist)));
-							}
-						}),
-						hood.HoodHoming(),
-						hood::isHomed));
+				Commands.either(hood.holdPosition(HoodConstants.States.Close), hood.HoodHoming(), hood::isHomed));
 
 		// Between shots the indexer keeps the fuel ready at the shooter
 
