@@ -9,13 +9,14 @@ java {
     targetCompatibility = JavaVersion.VERSION_25
 }
 
-def overtureLibVersion = project.findProperty('overtureLibVersion') ?: '2027.0.0-v10'
+def overtureLibVersion = project.findProperty('overtureLibVersion') ?: '2027.0.0-alpha-5'
 
 application.mainClass = "frc.robot.Main"
 wpi.java.runSimWithDebugJni = false
 
 repositories {
     mavenLocal()
+    maven { url = "https://overture-7421.github.io/overturelib/repo" }
     mavenCentral()
 }
 
