@@ -19,8 +19,6 @@ import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.PowerDistribution;
-import edu.wpi.first.wpilibj.PowerDistribution.ModuleType;
 import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
@@ -51,15 +49,14 @@ import java.util.function.Supplier;
 
 public class RobotContainer {
 
-	// Subsystems
-	private final PowerDistribution pdh = new PowerDistribution(1, ModuleType.kRev);
+	// Subsystems (passive PDP 2.0 has no CAN; EnergyBudget sums reported subsystem currents)
 	protected Hood hood = new Hood();
 	protected Pivot pivot = new Pivot();
 	protected Roller roller = new Roller();
 	protected Indexer indexer = new Indexer();
 	protected Shooter shooter = new Shooter();
 	private final Superstructure superstructure = new Superstructure(pivot, roller);
-	public final Chassis chassis = new Chassis(pdh, pivot::getPosition);
+	public final Chassis chassis = new Chassis(null, pivot::getPosition);
 
 	// Controllers. There is no operator controller, the driver does everything
 	private final OverXboxController driver = new OverXboxController(0, 0.20, 0.2);
